@@ -9,7 +9,7 @@
         theme = {
           mode = "dark";
           source = "builtin";
-          builtin = "Tokyo Night";
+          builtin = "Tokyo-Night";
         };
 
         plugins = {
