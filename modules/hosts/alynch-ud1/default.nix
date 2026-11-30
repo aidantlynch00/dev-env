@@ -18,12 +18,14 @@ in
       email = lib.mkForce "Aidan.Lynch@intusurg.com";
     };
 
+    # use host nvidia drivers
+    nixpkgs.config.nvidia.acceptLicense = true;
     targets.genericLinux = {
       enable = true;
-      nixGL = {
-        packages = inputs.nixgl.packages;
-        defaultWrapper = "mesa";
-        installScripts = [ "mesa" ];
+      gpu.nvidia = {
+        enable = true;
+        version = "550.120";
+        sha256 = "sha256-gBkoJ0dTzM52JwmOoHjMNwcN2uBN46oIRZHAX8cDVpc=";
       };
     };
   };
