@@ -3,6 +3,7 @@
     programs.opencode = {
       enable = true;
 
+      mutableSettings = true;
       settings = {
         update = "disable";
 
