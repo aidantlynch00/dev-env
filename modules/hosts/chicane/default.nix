@@ -12,5 +12,15 @@ in
     ];
   };
 
-  flake.homeModules.chicane = { };
+  flake.homeModules.chicane = {
+    programs.noctalia.settings = {
+      lockscreen = {
+        monitors = [ "eDP-1" ];
+      };
+
+      notification.monitors = [ "eDP-1" ];
+
+      osd.monitors = [ "eDP-1" ];
+    };
+  };
 }
