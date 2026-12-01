@@ -38,8 +38,8 @@
           px = 2;
         };
         no_radius_when_single = 0;
-        focused_opacity = 0.95;
-        unfocused_opacity = 0.95;
+        focused_opacity = 1;
+        unfocused_opacity = 1;
 
         # Animations (supported types: zoom, slide)
         animations = 1;
