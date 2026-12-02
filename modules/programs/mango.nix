@@ -94,8 +94,8 @@
           prefer_center = 0;
           structs = 16;
           default_proportion_single = 1.0;
-          default_proportion = 1.0;
-          proportion_preset = "0.5,1.0";
+          default_proportion = 0.5;
+          proportion_preset = "0.33,0.5,0.66,1.0";
         };
         edge_scroller_pointer_focus = 0;
 

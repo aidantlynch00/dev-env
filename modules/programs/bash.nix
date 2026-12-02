@@ -9,7 +9,7 @@
       };
 
       initExtra = ''
-        source hm-session-vars
+        source ~/.local/bin/hm-session-vars
 
         for script in $HOME/.bashrc.d/*; do
           if [ -x "$script" ]; then
