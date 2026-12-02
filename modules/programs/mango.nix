@@ -18,7 +18,7 @@
         blur_optimized = 1;
         blur_params = {
           num_passes = 1;
-          radius = 5;
+          radius = 4;
           noise = 0.02;
           brightness = 0.9;
           contrast = 0.9;
@@ -93,6 +93,7 @@
           focus_center = 0;
           prefer_center = 0;
           structs = 16;
+          ignore_proportion_single = 0;
           default_proportion_single = 1.0;
           default_proportion = 0.5;
           proportion_preset = "0.33,0.5,0.66,1.0";
@@ -201,6 +202,9 @@
 
           # switch layout
           "CTRL+SUPER,t,setlayout,tile"
+          "CTRL+SUPER,f,setlayout,fair"
+          "CTRL+SUPER,d,setlayout,dwindle"
+          "CTRL+SUPER,m,setlayout,monocle"
           "CTRL+SUPER,s,setlayout,scroller"
           "CTRL+SUPER,p,switch_proportion_preset,"
 
@@ -267,44 +271,27 @@
           "SUPER,q,killclient"
           "SUPER,b,spawn,firefox"
           "SUPER,t,spawn,foot"
-
-          # scratchpad
-          "SUPER,s,toggle_scratchpad"
+          "SUPER,s,spawn_shell,noctalia msg settings-open"
 
           # brightness
-          "NONE,XF86MonBrightnessUp,spawn_shell,brightnessctl set +5%"
-          "NONE,XF86MonBrightnessDown,spawn_shell,brightnessctl set 5%-"
+          "NONE,XF86MonBrightnessUp,spawn_shell,noctalia msg brightness-up"
+          "NONE,XF86MonBrightnessDown,spawn_shell,noctalia msg brightness-down"
 
           # volume
-          "NONE,XF86AudioRaiseVolume,spawn_shell,pamixer --increase 5"
-          "NONE,XF86AudioLowerVolume,spawn_shell,pamixer --decrease 5"
-          "NONE,XF86AudioMute,spawn_shell,pamixer --toggle-mute"
+          "NONE,XF86AudioRaiseVolume,spawn_shell,noctalia msg volume-up"
+          "NONE,XF86AudioLowerVolume,spawn_shell,noctalia msg volume-down"
+          "NONE,XF86AudioMute,spawn_shell,noctalia msg volume-mute"
 
           # media
-          "NONE,XF86AudioPlay,spawn_shell,playerctl play-pause"
-          # "NONE,XF86AudioPause,spawn_shell,playerctl play-pause"
-          "NONE,XF86AudioNext,spawn_shell,playerctl next"
-          "NONE,XF86AudioPrev,spawn_shell,playerctl previous"
-
-          # movewin
-          # "CTRL+SHIFT,Up,movewin,+0,-50"
-          # "CTRL+SHIFT,Down,movewin,+0,+50"
-          # "CTRL+SHIFT,Left,movewin,-50,+0"
-          # "CTRL+SHIFT,Right,movewin,+50,+0"
-
-          # resizewin
-          # "CTRL+ALT,Up,resizewin,+0,-50"
-          # "CTRL+ALT,Down,resizewin,+0,+50"
-          # "CTRL+ALT,Left,resizewin,-50,+0"
-          # "CTRL+ALT,Right,resizewin,+50,+0"
+          "NONE,XF86AudioPlay,spawn_shell,noctalia msg media play"
+          # "NONE,XF86AudioPause,spawn_shell,noctalia msg media pause"
+          "NONE,XF86AudioNext,spawn_shell,noctalia msg media next"
+          "NONE,XF86AudioPrev,spawn_shell,noctalia msg media previous"
         ];
 
         mousebind = [
           "SUPER,btn_left,moveresize,curmove"
-          # "NONE,btn_middle,togglemaxmizescreen,0"
           "SUPER,btn_right,moveresize,curresize"
-          # "NONE,btn_left,toggleoverview,-1"
-          # "NONE,btn_right,killclient,0"
         ];
 
         axisbind = [
