@@ -25,6 +25,7 @@
           background = "24283b";
           selection-foreground = "c0caf5";
           selection-background = "2e3c64";
+          cursor = "24283b c0caf5";
           urls = "73daca";
 
           regular0 = "1d202f";
