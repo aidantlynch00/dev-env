@@ -1,0 +1,14 @@
+modules/programs/foot.nix
+  h_d013ae799b6c0a 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "ff58a84e4d7cd278724246b5089781d12e582e87",
+  "prompts": {},
+  "humans": {
+    "h_d013ae799b6c0a": {
+      "author": "Aidan Lynch <aidantlynch00@gmail.com>"
+    }
+  }
+}
