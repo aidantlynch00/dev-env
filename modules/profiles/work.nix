@@ -6,8 +6,8 @@ in
   flake.homeModules.work = {
     imports = with self.homeModules; [
       core
+      desktop
       development
-      graphical
       terminal
     ];
   };

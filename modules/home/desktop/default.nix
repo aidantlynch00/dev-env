@@ -1,6 +1,6 @@
 { self, ... }:
 {
-  flake.homeModules.graphical = {
+  flake.homeModules.desktop = {
     imports = with self.homeModules; [
       foot
       ghostty
