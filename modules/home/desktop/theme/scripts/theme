@@ -398,17 +398,27 @@ apply_foot_retint() {
 }
 
 # Hot-reload running Neovim instances: find their RPC sockets under
-# $XDG_RUNTIME_DIR and send each one a :luafile of the new theme file
-# (or the ANSI default scheme when the theme shipped none).
+# $XDG_RUNTIME_DIR and evaluate the new theme file in each one (or the
+# ANSI default scheme when the theme shipped none). --remote-expr is
+# synchronous, so instances are updated one at a time.
+#
+# The theme plugin is installed first, once, by a throwaway headless
+# instance: letting several running instances clone it concurrently
+# races and leaves partial installs, and install output in a live
+# instance can block on a hit-enter prompt mid-chunk. With the plugin
+# already on disk, each poke is just the no-clone apply path.
 apply_nvim_reload() {
   command -v nvim >/dev/null 2>&1 || return 0
   runtime=${XDG_RUNTIME_DIR:-}
   { [ -n "$runtime" ] && [ -d "$runtime" ]; } || return 0
 
   if [ -f "$theme_config_dir/nvim.lua" ]; then
-    keys="<C-\\><C-n>:luafile $theme_config_dir/nvim.lua<CR>"
+    # Give apply output room (cmdheight) and disable pagination
+    # (more) while sourcing, so no message can block on a hit-enter
+    # prompt and hang this script.
+    expr="luaeval(\"(function() local h=vim.o.cmdheight; local m=vim.o.more; vim.o.more=false; vim.o.cmdheight=20; local ok=pcall(dofile,_A); vim.defer_fn(function() vim.o.cmdheight=h; vim.o.more=m end, 1000); return ok end)()\", \"$theme_config_dir/nvim.lua\")"
   else
-    keys="<C-\\><C-n>:colorscheme default<CR>"
+    expr="execute('colorscheme default')"
   fi
 
   socklist=$(mktemp) || return 0
@@ -421,9 +431,21 @@ apply_nvim_reload() {
     printf '%s\n' "$sock" >> "$socklist"
   done
 
+  if [ -s "$socklist" ] && [ -f "$theme_config_dir/nvim.lua" ]; then
+    timeout 120 nvim --headless -u NONE -i NONE \
+      -c "lua pcall(dofile, '$theme_config_dir/nvim.lua')" -c "qa!" \
+      >/dev/null 2>&1 || true
+  fi
+
   sort -u "$socklist" | while IFS= read -r sock; do
     [ -n "$sock" ] || continue
-    nvim --server "$sock" --remote-send "$keys" >/dev/null 2>&1 || true
+    if ! timeout 10 nvim --server "$sock" --remote-expr "$expr" >/dev/null 2>&1; then
+      # The instance may be blocked on a hit-enter prompt (e.g. left
+      # over from an earlier install error), which queues the expr
+      # indefinitely. Dismiss the prompt and retry once.
+      nvim --server "$sock" --remote-send "<CR>" >/dev/null 2>&1 || true
+      timeout 10 nvim --server "$sock" --remote-expr "$expr" >/dev/null 2>&1 || true
+    fi
   done
   rm -f "$socklist"
 }
