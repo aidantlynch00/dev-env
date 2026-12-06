@@ -304,12 +304,11 @@ plugins {
         border_enabled "false"
         hide_frame_except_for_search "true"
 
-        // tokyonight-storm
-        color_dark_text "#1d202f"
-        color_light_text "#c0caf5"
-        color_widget_bg "#6a708e"
-        color_normal_tab_bg "#4f6599"
-        color_active_tab_bg "#7aa2f7"
+        color_dark_text "black"
+        color_light_text "bright_white"
+        color_widget_bg "bright_black"
+        color_normal_tab_bg "blue"
+        color_active_tab_bg "bright_blue"
 
         format_left " {tabs}"
         format_right "#[fg=$widget_bg]#[fg=$light_text,bg=$widget_bg]{session}#[fg=$widget_bg] "
@@ -399,25 +398,25 @@ pane_frame_style "full"
 // Once these themes are defined, one of them should to be selected in the "theme" section of this file
 //
 themes {
-    tokyonight-storm {
-        fg 169 177 214
-        bg 36 40 59
-        red 226 92 116
-        green 158 206 106
-        yellow 224 175 104
-        blue 122 162 247
-        magenta 187 154 247
-        orange 255 158 100
-        cyan 42 195 222
-        black 56 62 90
-        white 192 202 245
+    dev-box {
+        fg 7
+        bg 0
+        red 1
+        green 2
+        yellow 3
+        blue 4
+        magenta 5
+        orange 3
+        cyan 6
+        black 8
+        white 15
     }
 }
 
 // Choose the theme that is specified in the themes section.
 // Default: default
 //
-theme "tokyonight-storm"
+theme "dev-box"
 
 // The name of the default layout to load on startup
 // Default: "default"
