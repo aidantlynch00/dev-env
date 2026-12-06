@@ -1,0 +1,62 @@
+#!/bin/sh
+# Capture a screenshot
+
+set -u
+
+usage() {
+    echo "usage: screenshot [--fullscreen] [path]"
+}
+
+mode=region
+output=""
+for arg in "$@"; do
+  case $arg in
+    -f | --fullscreen)
+      mode=fullscreen
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "screenshot: unknown option $arg" >&2
+      usage >&2
+      exit 1
+      ;;
+    *)
+      if [ -n "$output" ]; then
+        echo "screenshot: multiple output paths" >&2
+        exit 1
+      fi
+      output=$arg
+      ;;
+  esac
+done
+
+if [ -z "$output" ]; then
+  dir=${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots
+  mkdir -p "$dir" || exit 1
+  output=$dir/screenshot-$(date +%Y%m%d-%H%M%S).png
+else
+  case $output in
+    */*) mkdir -p "${output%/*}" || exit 1 ;;
+  esac
+  case $output in
+    /*) ;;
+    *) output=$PWD/$output ;;
+  esac
+fi
+
+if [ "$mode" = fullscreen ]; then
+  grim "$output" || exit 1
+else
+  geometry=$(slurp) || exit 1
+  [ -n "$geometry" ] || exit 1
+  grim -g "$geometry" "$output" || exit 1
+fi
+
+if command -v wl-copy >/dev/null 2>&1; then
+  wl-copy --type image/png < "$output" >/dev/null 2>&1 || true
+fi
+
+printf '%s\n' "$output"

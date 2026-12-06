@@ -1,6 +1,6 @@
 { self, ... }:
 {
-  flake.homeModules.desktop = {
+  flake.homeModules.desktop = { mkScripts, pkgs, ... }: {
     imports = with self.homeModules; [
       fcitx5
       foot
@@ -9,6 +9,14 @@
       noctalia
       obsidian
       theme
+    ];
+
+    home.file = mkScripts { dir = ./scripts; };
+
+    home.packages = with pkgs; [
+      grim
+      slurp
+      wl-clipboard
     ];
   };
 }
