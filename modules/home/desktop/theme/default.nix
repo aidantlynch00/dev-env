@@ -48,14 +48,12 @@
 
     home.sessionVariables.THEME_FCITX5_DEFAULT = "${config.i18n.inputMethod.package}/share/fcitx5/themes/default";
 
-    # Bootstrap tokyo-night when no theme state exists
+    # Bootstrap tokyo-night-storm when no theme state exists
     home.activation.themeBootstrap =
       lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-        # The activation PATH has coreutils/sed/grep/jq but no awk; the
-        # profile (which now carries gawk) does.
         export PATH="$HOME/.nix-profile/bin:$PATH"
         if [ ! -f "$HOME/.local/state/theme/current" ]; then
-          "$HOME/.local/bin/theme" set tokyo-night || true
+          "$HOME/.local/bin/theme" set tokyo-night-storm || true
         fi
       '';
   };
