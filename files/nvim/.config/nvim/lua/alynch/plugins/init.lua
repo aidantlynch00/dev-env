@@ -51,16 +51,24 @@ vim.pack.add({
 	-- symbol tree
 	"https://github.com/stevearc/aerial.nvim",
 
-	-- colorschemes
-	"https://github.com/folke/tokyonight.nvim",
-
 	-- other
 	"https://github.com/kawre/leetcode.nvim",
 })
 
 -- require plugin configurations
 require("alynch.plugins.treesitter")
-require("alynch.plugins.tokyonight")
+
+-- dev-box theme: source the active theme's nvim.lua when it shipped one
+-- (installed to ~/.config/theme/nvim.lua by `theme set`; the file is a
+-- self-contained vim.pack script that installs its colorscheme plugin
+-- and applies it). Themes without one fall back to Neovim's default
+-- scheme, which follows the terminal's ANSI palette.
+local devbox_theme = vim.fn.expand("~/.config/theme/nvim.lua")
+if vim.fn.filereadable(devbox_theme) == 1 then
+	pcall(dofile, devbox_theme)
+else
+	vim.cmd.colorscheme("default")
+end
 require("alynch.plugins.telescope")
 require("alynch.plugins.harpoon")
 require("alynch.plugins.blink")

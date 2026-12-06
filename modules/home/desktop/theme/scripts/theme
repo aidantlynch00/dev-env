@@ -397,6 +397,37 @@ apply_foot_retint() {
   rm -f "$ttylist"
 }
 
+# Hot-reload running Neovim instances: find their RPC sockets under
+# $XDG_RUNTIME_DIR and send each one a :luafile of the new theme file
+# (or the ANSI default scheme when the theme shipped none).
+apply_nvim_reload() {
+  command -v nvim >/dev/null 2>&1 || return 0
+  runtime=${XDG_RUNTIME_DIR:-}
+  { [ -n "$runtime" ] && [ -d "$runtime" ]; } || return 0
+
+  if [ -f "$theme_config_dir/nvim.lua" ]; then
+    keys="<C-\\><C-n>:luafile $theme_config_dir/nvim.lua<CR>"
+  else
+    keys="<C-\\><C-n>:colorscheme default<CR>"
+  fi
+
+  socklist=$(mktemp) || return 0
+  for sock in \
+    "$runtime"/nvim.* \
+    "$runtime"/nvim.*/* \
+    "$runtime"/nvim.*/*/* \
+    "$runtime"/nvim/*/*; do
+    [ -S "$sock" ] || continue
+    printf '%s\n' "$sock" >> "$socklist"
+  done
+
+  sort -u "$socklist" | while IFS= read -r sock; do
+    [ -n "$sock" ] || continue
+    nvim --server "$sock" --remote-send "$keys" >/dev/null 2>&1 || true
+  done
+  rm -f "$socklist"
+}
+
 # --- theme set --------------------------------------------------------------
 
 set_theme() {
@@ -438,6 +469,9 @@ set_theme() {
       echo "theme: template did not render $1" >&2
       return 1
     fi
+    # Remove first: the destination may be a stale read-only file or a
+    # symlink into the nix store, which cp cannot overwrite in place.
+    rm -f "$2"
     cp "$src" "$2"
   }
 
@@ -452,6 +486,17 @@ set_theme() {
 
   write_noctalia_palette "$name" "$colors" "$config_home/noctalia/palettes/dev-box-$name.json" \
     || { cleanup_tmp; return 1; }
+
+  # Per-theme Neovim spec, if the theme shipped one; nvim sources
+  # ~/.config/theme/nvim.lua when present and falls back to its ANSI
+  # default scheme otherwise.
+  if [ -f "$themes_dir/$name/neovim.lua" ]; then
+    rm -f "$theme_config_dir/nvim.lua"
+    cp "$themes_dir/$name/neovim.lua" "$theme_config_dir/nvim.lua" \
+      || { cleanup_tmp; return 1; }
+  else
+    rm -f "$theme_config_dir/nvim.lua"
+  fi
 
   # Save state as soon as the files are in place, before the live IPC calls.
   printf '%s\n' "$name" > "$current_file" || { cleanup_tmp; return 1; }
@@ -477,6 +522,7 @@ set_theme() {
   fi
 
   apply_foot_retint "$colors" || true
+  apply_nvim_reload || true
 
   apply_obsidian "$tmp/rendered/obsidian.css" || true
   apply_fcitx5 || true
