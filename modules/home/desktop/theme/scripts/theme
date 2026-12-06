@@ -1,0 +1,600 @@
+#!/bin/sh
+# Switch themes imperatively
+#
+# Assets live under $XDG_DATA_HOME/theme, generated config under
+# $XDG_CONFIG_HOME/theme, and active-theme state under $XDG_STATE_HOME/theme.
+# The generated files are plain runtime state, so they survive `home-manager
+# switch`.
+
+set -u
+export LC_ALL=C
+
+usage() {
+  cat <<'EOF'
+Usage: theme <list|current|set|reload|wallpaper> [args]
+
+  theme list                 installed themes, marking the current one
+  theme current              name, mode, and wallpaper of the active theme
+  theme set <name>           render and apply a theme
+  theme set --random         render and apply a random theme
+  theme reload               re-apply the saved theme (keeping its wallpaper)
+  theme wallpaper [<path>]   set the wallpaper only, or print the current one
+EOF
+}
+
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+state_home=${XDG_STATE_HOME:-$HOME/.local/state}
+
+themes_dir=$data_home/theme/themes
+wallpapers_dir=$data_home/theme/wallpapers
+templates_dir=$data_home/theme/templates
+theme_config_dir=$config_home/theme
+state_dir=$state_home/theme
+current_file=$state_dir/current
+wallpaper_file=$state_dir/wallpaper
+
+# theme-color / theme-render live next to this script when installed.
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || true)
+if [ -n "$script_dir" ] && [ -x "$script_dir/theme-color" ]; then
+  theme_color_bin=$script_dir/theme-color
+else
+  theme_color_bin=theme-color
+fi
+if [ -n "$script_dir" ] && [ -x "$script_dir/theme-render" ]; then
+  theme_render_bin=$script_dir/theme-render
+else
+  theme_render_bin=theme-render
+fi
+
+_theme_tmp=""
+cleanup_tmp() {
+  if [ -n "$_theme_tmp" ]; then
+    rm -rf "$_theme_tmp"
+    _theme_tmp=""
+  fi
+}
+trap cleanup_tmp EXIT INT TERM
+
+current_name() {
+  cat "$current_file" 2>/dev/null || true
+}
+
+saved_wallpaper() {
+  cat "$wallpaper_file" 2>/dev/null || true
+}
+
+# First still of a theme by LC_ALL=C sort (e.g. tokyo-night/0-liftoff.webp).
+first_still() {
+  dir=$wallpapers_dir/$1
+  [ -d "$dir" ] || return 0
+  for f in "$dir"/*.webp "$dir"/*.jpg "$dir"/*.jpeg "$dir"/*.png; do
+    [ -e "$f" ] && printf '%s\n' "$f"
+  done | sort | head -n 1
+}
+
+theme_names() {
+  [ -d "$themes_dir" ] || return 0
+  for d in "$themes_dir"/*/; do
+    [ -f "${d}colors.toml" ] || continue
+    basename -- "$d"
+  done
+}
+
+theme_mode_of() {
+  "$theme_color_bin" --file "$themes_dir/$1/colors.toml" mode
+}
+
+cmd_list() {
+  [ -d "$themes_dir" ] || { echo "theme: no themes installed under $themes_dir" >&2; return 1; }
+  current=$(current_name)
+  found=0
+  for d in "$themes_dir"/*/; do
+    [ -f "${d}colors.toml" ] || continue
+    name=$(basename -- "$d")
+    if [ "$name" = "$current" ]; then
+      printf '* %s\n' "$name"
+    else
+      printf '  %s\n' "$name"
+    fi
+    found=1
+  done
+  [ "$found" -eq 1 ] || { echo "theme: no themes installed under $themes_dir" >&2; return 1; }
+}
+
+cmd_current() {
+  name=$(current_name)
+  if [ -z "$name" ]; then
+    echo "theme: no current theme (run 'theme set <name>')" >&2
+    return 1
+  fi
+  mode=$(theme_mode_of "$name" 2>/dev/null || true)
+  [ -n "$mode" ] || mode=unknown
+  wallpaper=$(saved_wallpaper)
+  [ -n "$wallpaper" ] || wallpaper=$(first_still "$name")
+  printf 'name: %s\nmode: %s\nwallpaper: %s\n' "$name" "$mode" "$wallpaper"
+}
+
+# --- Noctalia palette ---------------------------------------------------
+# v2 palette file at ~/.config/noctalia/palettes/dev-box-<name>.json, with
+# the same palette in both the dark and light variants so toggling the
+# Noctalia theme mode does not lose the colors.
+
+palette_variant() {
+  printf '    "primary": "%s",\n' "$p_accent"
+  printf '    "on_primary": "%s",\n' "$p_background"
+  printf '    "secondary": "%s",\n' "$p_blue"
+  printf '    "on_secondary": "%s",\n' "$p_background"
+  printf '    "tertiary": "%s",\n' "$p_magenta"
+  printf '    "on_tertiary": "%s",\n' "$p_background"
+  printf '    "error": "%s",\n' "$p_red"
+  printf '    "on_error": "%s",\n' "$p_background"
+  printf '    "surface": "%s",\n' "$p_background"
+  printf '    "on_surface": "%s",\n' "$p_foreground"
+  printf '    "surface_container": "%s",\n' "$p_dark_background"
+  printf '    "on_surface_variant": "%s",\n' "$p_dark_foreground"
+  printf '    "outline_variant": "%s",\n' "$p_muted"
+  printf '    "shadow": "%s",\n' "$p_darker_background"
+  printf '    "hover": "%s",\n' "$p_selection"
+  printf '    "on_hover": "%s",\n' "$p_bright_foreground"
+  printf '    "terminal": {\n'
+  printf '      "background": "%s",\n' "$p_background"
+  printf '      "foreground": "%s",\n' "$p_foreground"
+  printf '      "cursor": "%s",\n' "$p_cursor"
+  printf '      "cursor_text": "%s",\n' "$p_background"
+  printf '      "selection_bg": "%s",\n' "$p_selection_background"
+  printf '      "selection_fg": "%s",\n' "$p_selection_foreground"
+  printf '      "normal": {\n'
+  printf '        "black": "%s",\n' "$p_color0"
+  printf '        "red": "%s",\n' "$p_color1"
+  printf '        "green": "%s",\n' "$p_color2"
+  printf '        "yellow": "%s",\n' "$p_color3"
+  printf '        "blue": "%s",\n' "$p_color4"
+  printf '        "magenta": "%s",\n' "$p_color5"
+  printf '        "cyan": "%s",\n' "$p_color6"
+  printf '        "white": "%s"\n' "$p_color7"
+  printf '      },\n'
+  printf '      "bright": {\n'
+  printf '        "black": "%s",\n' "$p_color8"
+  printf '        "red": "%s",\n' "$p_color9"
+  printf '        "green": "%s",\n' "$p_color10"
+  printf '        "yellow": "%s",\n' "$p_color11"
+  printf '        "blue": "%s",\n' "$p_color12"
+  printf '        "magenta": "%s",\n' "$p_color13"
+  printf '        "cyan": "%s",\n' "$p_color14"
+  printf '        "white": "%s"\n' "$p_color15"
+  printf '      }\n'
+  printf '    }\n'
+}
+
+write_noctalia_palette() {
+  _name=$1
+  _colors=$2
+  out=$3
+  cval() { "$theme_color_bin" --file "$_colors" "$1"; }
+
+  p_accent=$(cval accent) || return 1
+  p_background=$(cval background) || return 1
+  p_blue=$(cval blue) || return 1
+  p_magenta=$(cval magenta) || return 1
+  p_red=$(cval red) || return 1
+  p_foreground=$(cval foreground) || return 1
+  p_dark_background=$(cval dark_background) || return 1
+  p_dark_foreground=$(cval dark_foreground) || return 1
+  p_muted=$(cval muted) || return 1
+  p_darker_background=$(cval darker_background) || return 1
+  p_selection=$(cval selection) || return 1
+  p_bright_foreground=$(cval bright_foreground) || return 1
+  p_cursor=$(cval cursor) || return 1
+  p_selection_background=$(cval selection_background) || return 1
+  p_selection_foreground=$(cval selection_foreground) || return 1
+  p_color0=$(cval color0) || return 1
+  p_color1=$(cval color1) || return 1
+  p_color2=$(cval color2) || return 1
+  p_color3=$(cval color3) || return 1
+  p_color4=$(cval color4) || return 1
+  p_color5=$(cval color5) || return 1
+  p_color6=$(cval color6) || return 1
+  p_color7=$(cval color7) || return 1
+  p_color8=$(cval color8) || return 1
+  p_color9=$(cval color9) || return 1
+  p_color10=$(cval color10) || return 1
+  p_color11=$(cval color11) || return 1
+  p_color12=$(cval color12) || return 1
+  p_color13=$(cval color13) || return 1
+  p_color14=$(cval color14) || return 1
+  p_color15=$(cval color15) || return 1
+
+  tmp_out=$out.tmp.$$
+  {
+    printf '{\n  "version": 2,\n  "dark": {\n'
+    palette_variant
+    printf '  },\n  "light": {\n'
+    palette_variant
+    printf '  }\n}\n'
+  } > "$tmp_out" || return 1
+  mv "$tmp_out" "$out"
+}
+
+# --- Side integrations ----------------------------------------------------
+
+apply_obsidian() {
+  css=$1
+  [ -f "$css" ] || return 0
+  json=$config_home/obsidian/obsidian.json
+  [ -f "$json" ] || return 0
+
+  vaults=""
+  if command -v jq >/dev/null 2>&1; then
+    vaults=$(jq -r '.vaults | values[].path' "$json" 2>/dev/null || true)
+  fi
+  if [ -z "$vaults" ]; then
+    vaults=$(sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$json" 2>/dev/null || true)
+  fi
+  [ -n "$vaults" ] || return 0
+
+  printf '%s\n' "$vaults" | while IFS= read -r vault; do
+    [ -n "$vault" ] || continue
+    [ -d "$vault/.obsidian" ] || continue
+    theme_dir=$vault/.obsidian/themes/dev-box
+    mkdir -p "$theme_dir" || continue
+    if [ ! -f "$theme_dir/manifest.json" ]; then
+      cat > "$theme_dir/manifest.json" <<'EOF'
+{
+  "name": "dev-box",
+  "version": "1.0.0",
+  "minAppVersion": "0.16.0",
+  "description": "Automatically syncs with your current system theme colors and fonts",
+}
+EOF
+    fi
+    cp "$css" "$theme_dir/theme.css" || true
+  done
+}
+
+apply_fcitx5() {
+  theme_dir=$data_home/fcitx5/themes/dev-box
+  conf=$config_home/fcitx5/conf/classicui.conf
+  mkdir -p "$theme_dir" || return 0
+
+  default_dir=${THEME_FCITX5_DEFAULT:-}
+  if [ -z "$default_dir" ] && [ -d /usr/share/fcitx5/themes/default ]; then
+    default_dir=/usr/share/fcitx5/themes/default
+  fi
+
+  # Image= entries resolve inside the theme's own directory; the packaged
+  # default glyphs are neutral grey and suit every palette.
+  have_glyphs=0
+  if [ -n "$default_dir" ] && [ -d "$default_dir" ]; then
+    for glyph in "$default_dir"/*.svg; do
+      [ -e "$glyph" ] || continue
+      ln -sfn "$glyph" "$theme_dir/$(basename -- "$glyph")"
+      have_glyphs=1
+    done
+  fi
+
+  # Point classicui at the dev-box theme, unless the user picked one of
+  # their own: empty or stock (default/default-dark) values count as
+  # unpicked. When there is no classicui.conf yet but fcitx5 is installed
+  # (glyphs found), create one selecting the theme.
+  if [ -f "$conf" ] || [ "$have_glyphs" -eq 1 ]; then
+    mkdir -p "${conf%/*}" || return 0
+    tmp=$conf.theme-tmp.$$
+    if [ -f "$conf" ]; then
+      cp "$conf" "$tmp" || return 0
+    else
+      : > "$tmp" || return 0
+    fi
+    if [ -s "$tmp" ]; then
+      last=$(tail -c 1 "$tmp" | od -An -tu1 | tr -d ' \n')
+      [ "$last" = "10" ] || printf '\n' >> "$tmp"
+    fi
+    for key in Theme DarkTheme; do
+      value=$(sed -n "s/^${key}=//p" "$tmp" | tail -n 1)
+      case $value in
+        dev-box) ;;
+        default | default-dark)
+          sed -i "s/^${key}=.*/${key}=dev-box/" "$tmp" || true
+          ;;
+        "")
+          printf '%s=dev-box\n' "$key" >> "$tmp"
+          ;;
+        *) ;;
+      esac
+    done
+    mv "$tmp" "$conf" || rm -f "$tmp"
+  fi
+
+  # classicui reads its theme only when its config loads. Never start
+  # Fcitx just to tell it.
+  if command -v busctl >/dev/null 2>&1; then
+    busctl --user --auto-start=no call org.fcitx.Fcitx5 /controller \
+      org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui \
+      >/dev/null 2>&1 || true
+  fi
+}
+
+# Retint running foot instances by writing OSC sequences to their PTYs
+# (dnkl/foot#708: send OSC 10/11/12/17/19 and OSC 4 palette entries to
+# /dev/pts/<integer>, avoiding /dev/pts/ptmx). Foot never re-reads its
+# config at runtime, so this is the only way existing windows update;
+# new windows get the colors from the rendered foot.ini instead.
+# Each foot window's PTY comes from the tty-index in foot's own ptmx
+# fdinfo (works for `foot --server` multi-window and `foot -e …`
+# children), falling back to child stdio fds.
+apply_foot_retint() {
+  colors=$1
+
+  fg=$("$theme_color_bin" --file "$colors" foreground 2>/dev/null) || return 0
+  bg=$("$theme_color_bin" --file "$colors" background 2>/dev/null) || return 0
+  sel_bg=$("$theme_color_bin" --file "$colors" selection_background 2>/dev/null || true)
+  sel_fg=$("$theme_color_bin" --file "$colors" selection_foreground 2>/dev/null || true)
+  { [ -n "$fg" ] && [ -n "$bg" ]; } || return 0
+
+  # Cursor uses the foreground, matching cursor= in foot.ini.tpl.
+  osc=$(printf '\033]10;%s\007' "$fg")
+  osc="$osc$(printf '\033]11;%s\007' "$bg")"
+  osc="$osc$(printf '\033]12;%s\007' "$fg")"
+  [ -n "$sel_bg" ] && osc="$osc$(printf '\033]17;%s\007' "$sel_bg")"
+  [ -n "$sel_fg" ] && osc="$osc$(printf '\033]19;%s\007' "$sel_fg")"
+  i=0
+  while [ "$i" -le 15 ]; do
+    cval_i=$("$theme_color_bin" --file "$colors" "color$i" 2>/dev/null || true)
+    [ -n "$cval_i" ] && osc="$osc$(printf '\033]4;%d;%s\007' "$i" "$cval_i")"
+    i=$((i + 1))
+  done
+  [ -n "$osc" ] || return 0
+
+  ttylist=$(mktemp) || return 0
+  found=0
+
+  if command -v pgrep >/dev/null 2>&1; then
+    for pid in $(pgrep -x foot 2>/dev/null || true); do
+      pid_found=0
+      for fdinfo in /proc/$pid/fdinfo/*; do
+        [ -r "$fdinfo" ] || continue
+        idx=$(sed -n 's/^tty-index:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$fdinfo" 2>/dev/null || true)
+        [ -n "$idx" ] || continue
+        printf '/dev/pts/%s\n' "$idx" >> "$ttylist"
+        pid_found=1
+        found=1
+      done
+      [ "$pid_found" -eq 1 ] && continue
+      children_file=/proc/$pid/task/$pid/children
+      if [ -r "$children_file" ]; then
+        child_pids=$(cat "$children_file" 2>/dev/null || true)
+      else
+        child_pids=$(pgrep -P "$pid" 2>/dev/null || true)
+      fi
+      for child in $child_pids; do
+        for fd in 0 1 2; do
+          tty=$(readlink "/proc/$child/fd/$fd" 2>/dev/null || true)
+          case $tty in
+            /dev/pts/*)
+              printf '%s\n' "$tty" >> "$ttylist"
+              found=1
+              break
+              ;;
+          esac
+        done
+      done
+    done
+  fi
+
+  if [ "$found" -eq 0 ]; then
+    # Fallback (dnkl/foot#708): loop every /dev/pts/<integer>, avoiding
+    # /dev/pts/ptmx.
+    for tty in /dev/pts/[0-9]*; do
+      [ -e "$tty" ] || continue
+      printf '%s\n' "$tty" >> "$ttylist"
+    done
+  fi
+
+  sort -u "$ttylist" | while IFS= read -r tty; do
+    [ -n "$tty" ] || continue
+    { printf '%s' "$osc" > "$tty"; } 2>/dev/null || true
+  done
+  rm -f "$ttylist"
+}
+
+# --- theme set --------------------------------------------------------------
+
+set_theme() {
+  name=$1
+  wallpaper_override=${2:-}
+  colors=$themes_dir/$name/colors.toml
+
+  if [ ! -f "$colors" ]; then
+    echo "theme: unknown theme '$name' (run 'theme list' to see installed themes)" >&2
+    return 1
+  fi
+
+  mode=$(theme_mode_of "$name") || return 1
+  case $mode in
+    dark | light) ;;
+    *) mode=dark ;;
+  esac
+
+  wallpaper=$wallpaper_override
+  if [ -z "$wallpaper" ] || [ ! -f "$wallpaper" ]; then
+    wallpaper=$(first_still "$name")
+  fi
+
+  _theme_tmp=$(mktemp -d) || return 1
+  tmp=$_theme_tmp
+
+  "$theme_render_bin" "$colors" "$templates_dir" "$tmp/rendered" || { cleanup_tmp; return 1; }
+
+  mkdir -p \
+    "$theme_config_dir" \
+    "$config_home/btop/themes" \
+    "$data_home/fcitx5/themes/dev-box" \
+    "$config_home/noctalia/palettes" \
+    "$state_dir" || { cleanup_tmp; return 1; }
+
+  install_rendered() {
+    src=$tmp/rendered/$1
+    if [ ! -f "$src" ]; then
+      echo "theme: template did not render $1" >&2
+      return 1
+    fi
+    cp "$src" "$2"
+  }
+
+  install_rendered foot.ini "$theme_config_dir/foot.ini" || { cleanup_tmp; return 1; }
+  install_rendered ghostty.conf "$theme_config_dir/ghostty.conf" || { cleanup_tmp; return 1; }
+  install_rendered mango.conf "$theme_config_dir/mango.conf" || { cleanup_tmp; return 1; }
+  install_rendered gtk.css "$theme_config_dir/gtk.css" || { cleanup_tmp; return 1; }
+  install_rendered obsidian.css "$theme_config_dir/obsidian.css" || { cleanup_tmp; return 1; }
+  install_rendered qtengine.colors "$theme_config_dir/qtengine.colors" || { cleanup_tmp; return 1; }
+  install_rendered btop.theme "$config_home/btop/themes/current.theme" || { cleanup_tmp; return 1; }
+  install_rendered fcitx5-theme.conf "$data_home/fcitx5/themes/dev-box/theme.conf" || { cleanup_tmp; return 1; }
+
+  write_noctalia_palette "$name" "$colors" "$config_home/noctalia/palettes/dev-box-$name.json" \
+    || { cleanup_tmp; return 1; }
+
+  # Save state as soon as the files are in place, before the live IPC calls.
+  printf '%s\n' "$name" > "$current_file" || { cleanup_tmp; return 1; }
+  if [ -n "$wallpaper" ]; then
+    printf '%s\n' "$wallpaper" > "$wallpaper_file" || { cleanup_tmp; return 1; }
+  else
+    : > "$wallpaper_file" || { cleanup_tmp; return 1; }
+  fi
+
+  # Noctalia, live via IPC. Mango picks the sourced file changes up itself.
+  if command -v noctalia >/dev/null 2>&1; then
+    noctalia msg color-scheme-set custom "dev-box-$name" >/dev/null 2>&1 || true
+    noctalia msg theme-mode-set "$mode" >/dev/null 2>&1 || true
+    if [ -n "$wallpaper" ]; then
+      noctalia msg wallpaper-set "$wallpaper" >/dev/null 2>&1 || true
+    fi
+  fi
+
+  # Ghostty reloads its config (including ~/.config/theme/ghostty.conf)
+  # when it receives SIGUSR2.
+  if command -v pkill >/dev/null 2>&1; then
+    pkill -USR2 ghostty >/dev/null 2>&1 || true
+  fi
+
+  apply_foot_retint "$colors" || true
+
+  apply_obsidian "$tmp/rendered/obsidian.css" || true
+  apply_fcitx5 || true
+
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" \
+      >/dev/null 2>&1 || true
+  fi
+
+  cleanup_tmp
+  printf 'theme: %s (%s)\n' "$name" "$mode"
+  if [ -n "$wallpaper" ]; then
+    printf 'wallpaper: %s\n' "$wallpaper"
+  fi
+}
+
+cmd_set() {
+  if [ $# -ne 1 ]; then
+    echo "Usage: theme set <name>|--random" >&2
+    return 1
+  fi
+  case $1 in
+    --random)
+      names=$(theme_names)
+      [ -n "$names" ] || { echo "theme: no themes installed" >&2; return 1; }
+      count=$(printf '%s\n' "$names" | grep -c .)
+      rand=$(od -An -tu2 -N2 /dev/urandom | tr -d ' \n')
+      index=$((rand % count + 1))
+      name=$(printf '%s\n' "$names" | sed -n "${index}p")
+      set_theme "$name" ""
+      ;;
+    -*)
+      echo "theme set: unknown option $1" >&2
+      return 1
+      ;;
+    *)
+      set_theme "$1" ""
+      ;;
+  esac
+}
+
+cmd_reload() {
+  name=$(current_name)
+  if [ -z "$name" ]; then
+    echo "theme: no current theme to reload (run 'theme set <name>')" >&2
+    return 1
+  fi
+  set_theme "$name" "$(saved_wallpaper)"
+}
+
+cmd_wallpaper() {
+  if [ $# -gt 1 ]; then
+    echo "Usage: theme wallpaper [<path>]" >&2
+    return 1
+  fi
+  if [ $# -eq 1 ]; then
+    if [ ! -f "$1" ]; then
+      echo "theme: wallpaper '$1': no such file" >&2
+      return 1
+    fi
+    case $1 in
+      /*) wallpaper=$1 ;;
+      *) wallpaper=$PWD/$1 ;;
+    esac
+    mkdir -p "$state_dir" || return 1
+    printf '%s\n' "$wallpaper" > "$wallpaper_file" || return 1
+    if command -v noctalia >/dev/null 2>&1; then
+      noctalia msg wallpaper-set "$wallpaper" >/dev/null 2>&1 || true
+    fi
+    printf 'wallpaper: %s\n' "$wallpaper"
+    return 0
+  fi
+  wallpaper=$(saved_wallpaper)
+  if [ -z "$wallpaper" ]; then
+    name=$(current_name)
+    [ -n "$name" ] && wallpaper=$(first_still "$name")
+  fi
+  if [ -z "$wallpaper" ]; then
+    echo "theme: no wallpaper set" >&2
+    return 1
+  fi
+  printf '%s\n' "$wallpaper"
+}
+
+# --- dispatch ---------------------------------------------------------------
+
+command=${1:-}
+case $command in
+  list)
+    [ $# -eq 1 ] || { usage >&2; exit 1; }
+    cmd_list
+    ;;
+  current)
+    [ $# -eq 1 ] || { usage >&2; exit 1; }
+    cmd_current
+    ;;
+  set)
+    shift
+    cmd_set "$@"
+    ;;
+  reload)
+    [ $# -eq 1 ] || { usage >&2; exit 1; }
+    cmd_reload
+    ;;
+  wallpaper)
+    shift
+    cmd_wallpaper "$@"
+    ;;
+  -h | --help | help)
+    usage
+    ;;
+  "")
+    usage >&2
+    exit 1
+    ;;
+  *)
+    echo "theme: unknown command '$command'" >&2
+    usage >&2
+    exit 1
+    ;;
+esac

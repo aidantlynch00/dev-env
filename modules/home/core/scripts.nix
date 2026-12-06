@@ -1,11 +1,6 @@
-{ lib, ... }: let
-  scripts = builtins.readDir ./scripts;
-in {
-  flake.homeModules.scripts = {
+{
+  flake.homeModules.scripts = { mkScripts, ... }: {
     xdg.localBinInPath = true;
-    home.file = lib.mapAttrs' (name: _: lib.nameValuePair ".local/bin/${name}" {
-      source = ./scripts/${name};
-      executable = true;
-    }) scripts;
+    home.file = mkScripts { dir = ./scripts; };
   };
 }

@@ -3,6 +3,7 @@
   flake.homeModules.core = {
     imports = with self.homeModules; [
       fonts
+      lib
       nix
       scripts
       xdg

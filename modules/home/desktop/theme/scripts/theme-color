@@ -1,0 +1,329 @@
+#!/bin/sh
+# Resolve semantic colors from a theme colors.toml.
+#
+#   theme-color --file <colors.toml> --all
+#       print every resolved key<TAB>value pair (sorted by key)
+#   theme-color --file <colors.toml> --raw
+#       print only the key<TAB>value pairs defined in the file
+#   theme-color --file <colors.toml> <key> [fallback]
+#       print one resolved value; the fallback is tried as another
+#       palette key first, then used verbatim
+#   theme-color <colors.toml> <key> [fallback]
+#       same, with the file as first positional argument
+#
+# With no file at all, the current theme's colors.toml (see `theme current`)
+# is used. Resolution mirrors the upstream cascade: legacy short names
+# (bg/fg/...), legacy color0..color15 ANSI names, purple/magenta aliases,
+# selection/cursor fallbacks, derived brights and shades, and mode detection
+# (mode key, theme_type, light.mode file, background luminance, dark).
+
+usage() {
+  echo "Usage: theme-color [--file <colors.toml>] (--all | --raw | <key> [fallback])" >&2
+}
+
+colors_file=""
+output=""
+query_key=""
+query_fallback=""
+pos1=""
+pos2=""
+pos3=""
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --file)
+      [ $# -ge 2 ] || { usage; exit 1; }
+      colors_file=$2
+      shift 2
+      ;;
+    --all | --raw)
+      output=${1#--}
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -*)
+      usage
+      exit 1
+      ;;
+    *)
+      if [ -z "$pos1" ]; then
+        pos1=$1
+      elif [ -z "$pos2" ]; then
+        pos2=$1
+      elif [ -z "$pos3" ]; then
+        pos3=$1
+      else
+        usage
+        exit 1
+      fi
+      shift
+      ;;
+  esac
+done
+
+if [ -n "$colors_file" ]; then
+  query_key=$pos1
+  query_fallback=$pos2
+  [ -z "$pos3" ] || { usage; exit 1; }
+else
+  case $pos1 in
+    */* | *.toml)
+      colors_file=$pos1
+      query_key=$pos2
+      query_fallback=$pos3
+      ;;
+    *)
+      query_key=$pos1
+      query_fallback=$pos2
+      [ -z "$pos3" ] || { usage; exit 1; }
+      ;;
+  esac
+fi
+
+if [ -z "$colors_file" ]; then
+  data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+  state_home=${XDG_STATE_HOME:-$HOME/.local/state}
+  current=$(cat "$state_home/theme/current" 2>/dev/null || true)
+  [ -n "$current" ] || { echo "theme-color: no current theme; pass --file <colors.toml>" >&2; exit 1; }
+  colors_file=$data_home/theme/themes/$current/colors.toml
+fi
+
+if { [ -n "$output" ] && [ -n "$query_key" ]; } || { [ -z "$output" ] && [ -z "$query_key" ]; }; then
+  usage
+  exit 1
+fi
+
+[ -f "$colors_file" ] || { echo "theme-color: $colors_file: no such file" >&2; exit 1; }
+
+case $colors_file in
+  */*) colors_dir=${colors_file%/*} ;;
+  *) colors_dir=. ;;
+esac
+[ -n "$colors_dir" ] || colors_dir=/
+
+if [ "$output" = "all" ]; then
+  mode=all
+else
+  mode=${output:-key}
+fi
+
+resolved=$(awk \
+  -v mode="$mode" \
+  -v query="$query_key" \
+  -v fallback="$query_fallback" \
+  -v colors_dir="$colors_dir" \
+  '
+    function trim(s) {
+      sub(/^[ \t]+/, "", s)
+      sub(/[ \t]+$/, "", s)
+      return s
+    }
+
+    function hexval(ch) {
+      return index("0123456789abcdef", tolower(ch)) - 1
+    }
+
+    function hexpair(h, i) {
+      return hexval(substr(h, i, 1)) * 16 + hexval(substr(h, i + 1, 1))
+    }
+
+    function ishex(v) {
+      return v ~ /^#[0-9A-Fa-f]{6}$/
+    }
+
+    # Amount is a percentage ("20%") or a fraction ("0.2" / "20").
+    function mix(a, b, pct,    amt, ah, bh, r, g, bl) {
+      amt = pct
+      if (amt ~ /%$/) {
+        sub(/%$/, "", amt)
+        amt = amt / 100
+      } else {
+        amt += 0
+        if (amt > 1) amt /= 100
+      }
+      if (amt < 0) amt = 0
+      if (amt > 1) amt = 1
+      ah = substr(a, 2)
+      bh = substr(b, 2)
+      r  = int(hexpair(ah, 1) * (1 - amt) + hexpair(bh, 1) * amt + 0.5)
+      g  = int(hexpair(ah, 3) * (1 - amt) + hexpair(bh, 3) * amt + 0.5)
+      bl = int(hexpair(ah, 5) * (1 - amt) + hexpair(bh, 5) * amt + 0.5)
+      return sprintf("#%02x%02x%02x", r, g, bl)
+    }
+
+    function setmissing(key, val) {
+      if (val != "" && (!(key in c) || c[key] == "")) c[key] = val
+    }
+
+    function alias(key, FALLBACK) {
+      if (!(key in c) || c[key] == "") {
+        if ((FALLBACK in c) && c[FALLBACK] != "") c[key] = c[FALLBACK]
+      }
+    }
+
+    function splitmap(map,    n, parts, i, kv) {
+      n = split(map, parts, " ")
+      for (i = 1; i <= n; i++) {
+        if (parts[i] == "") continue
+        split(parts[i], kv, ":")
+        alias(kv[1], kv[2])
+      }
+    }
+
+    {
+      line = $0
+      eq = index(line, "=")
+      if (eq == 0) next
+
+      key = trim(substr(line, 1, eq - 1))
+      gsub(/["'\'' \t]/, "", key)
+      if (key == "" || substr(key, 1, 1) == "#") next
+
+      rest = substr(line, eq + 1)
+      # Extract the value between the first pair of matching quotes,
+      # ignoring anything after it (inline comments).
+      value = ""
+      foundq = 0
+      for (qpos = 1; qpos <= length(rest); qpos++) {
+        qc = substr(rest, qpos, 1)
+        if (qc == "\"" || qc == "'\''") { foundq = qpos; quote = qc; break }
+      }
+      if (foundq) {
+        value = substr(rest, foundq + 1)
+        endq = index(value, quote)
+        if (endq > 0) value = substr(value, 1, endq - 1)
+      } else {
+        value = trim(rest)
+        sub(/[ \t]#.*$/, "", value)
+        value = trim(value)
+      }
+
+      if (key !~ /^[A-Za-z0-9_-]+$/) {
+        printf "theme-color: skipping key with unsupported characters\n" > "/dev/stderr"
+        next
+      }
+      if (value !~ /^[A-Za-z0-9#(),._+\/% -]*$/) {
+        printf "theme-color: skipping %s: unsupported characters in value\n", key > "/dev/stderr"
+        next
+      }
+
+      c[key] = value
+      if (mode == "raw") printf "%s\t%s\n", key, value
+    }
+
+    END {
+      if (mode == "raw") exit 0
+
+      # Legacy short names (bg, fg, ...) before anything else.
+      splitmap("background:bg dark_background:dark_bg darker_background:darker_bg lighter_background:lighter_bg foreground:fg dark_foreground:dark_fg light_foreground:light_fg bright_foreground:bright_fg")
+
+      # Themes may only define ANSI color0/color7 for background/foreground.
+      setmissing("background", (("color0" in c) ? c["color0"] : ""))
+      setmissing("foreground", (("color7" in c) ? c["color7"] : ""))
+      if (c["background"] != "") c["color0"] = c["background"]
+      if (c["foreground"] != "") c["color7"] = c["foreground"]
+
+      # Legacy ANSI names -> semantic names.
+      splitmap("red:color1 green:color2 yellow:color3 blue:color4 magenta:color5 cyan:color6 bright_red:color9 bright_green:color10 bright_yellow:color11 bright_blue:color12 bright_magenta:color13 bright_cyan:color14")
+      alias("magenta", "purple")
+      alias("bright_magenta", "bright_purple")
+
+      setmissing("light_foreground",  (("color7" in c && c["color7"] != "") ? c["color7"] : (("foreground" in c) ? c["foreground"] : "")))
+      setmissing("bright_foreground", (("color15" in c && c["color15"] != "") ? c["color15"] : (("foreground" in c) ? c["foreground"] : "")))
+      if (c["bright_foreground"] != "") c["cursor"] = c["bright_foreground"]
+      setmissing("lighter_background", (("color0" in c && c["color0"] != "") ? c["color0"] : (("background" in c) ? c["background"] : "")))
+      setmissing("dark_foreground", (("color8" in c && c["color8"] != "") ? c["color8"] : (("foreground" in c) ? c["foreground"] : "")))
+      setmissing("muted", (("color8" in c && c["color8"] != "") ? c["color8"] : (("dark_foreground" in c) ? c["dark_foreground"] : "")))
+      sel = ""
+      if (("selection" in c) && c["selection"] != "") sel = c["selection"]
+      else if (("selection_background" in c) && c["selection_background"] != "") sel = c["selection_background"]
+      else if (("color8" in c) && c["color8"] != "") sel = c["color8"]
+      else if (("color0" in c) && c["color0"] != "") sel = c["color0"]
+      else if (("background" in c)) sel = c["background"]
+      setmissing("selection", sel)
+      setmissing("selection_background", (("selection" in c) ? c["selection"] : ""))
+      setmissing("selection_foreground", (("bright_foreground" in c) ? c["bright_foreground"] : ""))
+      setmissing("orange", (("yellow" in c) ? c["yellow"] : ""))
+      if (!("brown" in c) || c["brown"] == "") {
+        if (ishex(c["orange"])) c["brown"] = mix(c["orange"], "#000000", "50%")
+      }
+
+      # Auto-derive shades and brights from the base palette.
+      if (!("dark_background" in c) || c["dark_background"] == "") {
+        if (ishex(c["background"])) c["dark_background"] = mix(c["background"], "#000000", "25%")
+      }
+      if (!("darker_background" in c) || c["darker_background"] == "") {
+        if (ishex(c["background"])) c["darker_background"] = mix(c["background"], "#000000", "50%")
+      }
+      # (bright_* from colorN were already aliased above; derive the rest by
+      # lightening the base color 20% toward white)
+      for (b = 1; b <= 6; b++) {
+        bk = brightkey[b]
+        base = brightbase[b]
+        if (!((bk in c) && c[bk] != "") && ishex(c[base])) c[bk] = mix(c[base], "#ffffff", "20%")
+      }
+      alias("purple", "magenta")
+      alias("bright_purple", "bright_magenta")
+
+      # Semantic names -> legacy ANSI color0..color15.
+      splitmap("color0:background color1:red color2:green color3:yellow color4:blue color5:magenta color6:cyan color7:foreground color8:muted color9:bright_red color10:bright_green color11:bright_yellow color12:bright_blue color13:bright_magenta color14:bright_cyan color15:bright_foreground")
+      alias("accent", "color4")
+
+      # Short names mirror the canonical palette.
+      n = split("background:bg dark_background:dark_bg darker_background:darker_bg lighter_background:lighter_bg foreground:fg dark_foreground:dark_fg light_foreground:light_fg bright_foreground:bright_fg", parts, " ")
+      for (i = 1; i <= n; i++) {
+        if (parts[i] == "") continue
+        split(parts[i], kv, ":")
+        if ((kv[1] in c) && c[kv[1]] != "") c[kv[2]] = c[kv[1]]
+      }
+
+      # Mode: mode key, legacy theme_type, light.mode file, luminance, dark.
+      setmissing("mode", (("theme_type" in c) ? c["theme_type"] : ""))
+      if (!("mode" in c) || c["mode"] == "") {
+        if ((getline _probe < (colors_dir "/light.mode")) > 0) {
+          c["mode"] = "light"
+        } else if (ishex(c["background"])) {
+          bg = substr(c["background"], 2)
+          lum = hexpair(bg, 1) + hexpair(bg, 3) + hexpair(bg, 5)
+          c["mode"] = (lum > 382) ? "light" : "dark"
+        } else {
+          c["mode"] = "dark"
+        }
+        close(colors_dir "/light.mode")
+      }
+      c["theme_type"] = c["mode"]
+
+      if (mode == "all") {
+        for (k in c) if (c[k] != "") printf "%s\t%s\n", k, c[k]
+        exit 0
+      }
+
+      value = (query in c) ? c[query] : ""
+      if (value == "" && fallback != "") {
+        value = (fallback in c && c[fallback] != "") ? c[fallback] : fallback
+      }
+      if (value == "") exit 1
+      print value
+    }
+
+    BEGIN {
+      brightkey[1] = "bright_red";    brightbase[1] = "red"
+      brightkey[2] = "bright_yellow"; brightbase[2] = "yellow"
+      brightkey[3] = "bright_green";  brightbase[3] = "green"
+      brightkey[4] = "bright_cyan";   brightbase[4] = "cyan"
+      brightkey[5] = "bright_blue";   brightbase[5] = "blue"
+      brightkey[6] = "bright_magenta"; brightbase[6] = "magenta"
+    }
+  ' "$colors_file")
+resolved_status=$?
+
+[ "$resolved_status" -eq 0 ] || exit "$resolved_status"
+
+if [ "$mode" = "all" ]; then
+  printf '%s\n' "$resolved" | LC_ALL=C sort
+else
+  printf '%s\n' "$resolved"
+fi

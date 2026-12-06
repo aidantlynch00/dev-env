@@ -6,9 +6,6 @@ font-family = "Hack Nerd Font Mono"
 font-feature = -calt -liga -dlig
 font-size = 12
 
-# theme
-theme = tokyonight_storm
-
 # mouse settings
 mouse-hide-while-typing = true
 
@@ -24,3 +21,5 @@ keybind = alt+six=unbind
 keybind = alt+seven=unbind
 keybind = alt+eight=unbind
 keybind = alt+nine=unbind
+
+config-file = ?/home/alynch/.config/theme/ghostty.conf

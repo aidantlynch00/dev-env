@@ -2,13 +2,14 @@
 {
   flake.homeModules.cli = { pkgs, ... }: {
     imports = with self.homeModules; [
+      bat
       fzf
     ];
 
     home.packages = with pkgs; [
-      bat
       duf
       dust
+      jq
       just
       ripgrep
       skim

@@ -1,0 +1,156 @@
+#!/bin/sh
+# Render theme templates against a colors.toml.
+#
+#   theme-render <colors.toml> <templates-dir> <out-dir>
+#       render every *.tpl in templates-dir into out-dir, stripping .tpl
+#   theme-render <colors.toml> <template.tpl> <out-file>
+#       render a single template
+#
+# Placeholders:
+#   {{ key }}                      resolved value (e.g. #7aa2f7)
+#   {{ key_strip }}                value without the leading #
+#   {{ key_rgb }}                  value as decimal r,g,b
+#   {{ mix a b 20% }}              mix of two colors (also mix_strip/mix_rgb)
+#
+# An unresolved placeholder is a hard error, so a template can never ship
+# with a literal {{ ... }} left in a live config.
+
+set -u
+
+usage() {
+  echo "Usage: theme-render <colors.toml> <templates-dir> <out-dir>" >&2
+  echo "       theme-render <colors.toml> <template.tpl> <out-file>" >&2
+}
+
+if [ $# -ne 3 ]; then
+  usage
+  exit 1
+fi
+
+colors_file=$1
+templates=$2
+dest=$3
+
+[ -f "$colors_file" ] || { echo "theme-render: $colors_file: no such file" >&2; exit 1; }
+[ -e "$templates" ] || { echo "theme-render: $templates: no such file or directory" >&2; exit 1; }
+
+# theme-color lives next to this script when installed (and in the repo).
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || true)
+if [ -n "$script_dir" ] && [ -x "$script_dir/theme-color" ]; then
+  theme_color=$script_dir/theme-color
+elif command -v theme-color >/dev/null 2>&1; then
+  theme_color=$(command -v theme-color)
+else
+  echo "theme-render: theme-color not found next to this script or in PATH" >&2
+  exit 1
+fi
+
+tmpdir=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmpdir"' EXIT INT TERM
+
+values_file=$tmpdir/values.tsv
+"$theme_color" --file "$colors_file" --all > "$values_file" || exit 1
+
+render_one() {
+  tpl=$1
+  out=$2
+  outfile=${out}.tmp.$$
+  awk -v values="$values_file" -v template_name="$tpl" '
+    function hexval(ch) {
+      return index("0123456789abcdef", tolower(ch)) - 1
+    }
+    function hexpair(h, i) {
+      return hexval(substr(h, i, 1)) * 16 + hexval(substr(h, i + 1, 1))
+    }
+    function rgb_of(hex) {
+      return hexpair(hex, 1) "," hexpair(hex, 3) "," hexpair(hex, 5)
+    }
+    function ishex(v) {
+      return v ~ /^#[0-9A-Fa-f]{6}$/
+    }
+    function mixcolor(a, b, pct,    amt, ah, bh, r, g, bl) {
+      amt = pct
+      if (amt ~ /%$/) {
+        sub(/%$/, "", amt)
+        amt = amt / 100
+      } else {
+        amt += 0
+        if (amt > 1) amt /= 100
+      }
+      if (amt < 0) amt = 0
+      if (amt > 1) amt = 1
+      ah = substr(a, 2)
+      bh = substr(b, 2)
+      r  = int(hexpair(ah, 1) * (1 - amt) + hexpair(bh, 1) * amt + 0.5)
+      g  = int(hexpair(ah, 3) * (1 - amt) + hexpair(bh, 3) * amt + 0.5)
+      bl = int(hexpair(ah, 5) * (1 - amt) + hexpair(bh, 5) * amt + 0.5)
+      return sprintf("#%02x%02x%02x", r, g, bl)
+    }
+    function fail(token) {
+      printf "theme-render: unresolved placeholder %s in %s\n", token, template_name > "/dev/stderr"
+      err = 1
+      return token
+    }
+    function substitute(token,    inner, n, parts) {
+      inner = token
+      sub(/^\{\{/, "", inner)
+      sub(/\}\}$/, "", inner)
+      n = split(inner, parts)
+      if (n == 4 && (parts[1] == "mix" || parts[1] == "mix_strip" || parts[1] == "mix_rgb")) {
+        if (!((parts[2] in val) && (parts[3] in val))) return fail(token)
+        if (!ishex(val[parts[2]]) || !ishex(val[parts[3]])) return fail(token)
+        m = mixcolor(val[parts[2]], val[parts[3]], parts[4])
+        if (parts[1] == "mix_strip") return substr(m, 2)
+        if (parts[1] == "mix_rgb") return rgb_of(substr(m, 2))
+        return m
+      }
+      if (n == 1 && (parts[1] in val)) return val[parts[1]]
+      return fail(token)
+    }
+    function render(line,    out, open, rest, span, token) {
+      out = ""
+      while ((open = index(line, "{{")) > 0) {
+        rest = substr(line, open + 2)
+        span = index(rest, "}}")
+        if (span == 0) break
+        token = substr(line, open, span + 3)
+        out = out substr(line, 1, open - 1) substitute(token)
+        line = substr(line, open + length(token))
+      }
+      return out line
+    }
+    BEGIN {
+      err = 0
+      while ((getline row < values) > 0) {
+        tab = index(row, "\t")
+        if (tab == 0) continue
+        k = substr(row, 1, tab - 1)
+        v = substr(row, tab + 1)
+        val[k] = v
+        val[k "_strip"] = (substr(v, 1, 1) == "#") ? substr(v, 2) : v
+        if (ishex(v)) val[k "_rgb"] = rgb_of(substr(v, 2))
+      }
+      close(values)
+    }
+    { print render($0) }
+    END { exit err }
+  ' "$tpl" > "$outfile" || return 1
+  mv "$outfile" "$out"
+}
+
+if [ -d "$templates" ]; then
+  mkdir -p "$dest" || exit 1
+  found=0
+  for tpl in "$templates"/*.tpl; do
+    [ -e "$tpl" ] || continue
+    found=1
+    base=$(basename -- "$tpl")
+    render_one "$tpl" "$dest/${base%.tpl}" || exit 1
+  done
+  [ "$found" -eq 1 ] || { echo "theme-render: no templates in $templates" >&2; exit 1; }
+else
+  case $dest in
+    */*) mkdir -p "${dest%/*}" || exit 1 ;;
+  esac
+  render_one "$templates" "$dest" || exit 1
+fi

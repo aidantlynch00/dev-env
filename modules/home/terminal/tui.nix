@@ -2,6 +2,7 @@
 {
   flake.homeModules.tui = { pkgs, ... }: {
     imports = with self.homeModules; [
+      btop
       yazi
     ];
 

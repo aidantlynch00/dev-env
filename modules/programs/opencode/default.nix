@@ -46,7 +46,7 @@
 
       cli = {
         theme = {
-          name = "tokyonight";
+          name = "system";
           mode = "system";
         };
       };
