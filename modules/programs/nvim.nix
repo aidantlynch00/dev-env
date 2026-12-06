@@ -17,8 +17,18 @@
       cmake
       gnumake
       tree-sitter
+
+      # LSP servers
       dotnet-sdk_11
       nodejs
+      rustup
+      clang-tools
+      lua-language-server
+      python3Packages.jedi-language-server
+      bash-language-server
+      typescript-language-server
+      vscode-langservers-extracted
+      roslyn-ls
     ];
 
     xdg.configFile."nvim" = {
