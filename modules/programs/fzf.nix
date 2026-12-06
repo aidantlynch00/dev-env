@@ -4,7 +4,6 @@
       enable = true;
       enableBashIntegration = true;
       historyWidget.bash.options = [ "--height 7" ];
-      # ANSI indices, so fzf follows the terminal palette set by `theme`.
       colors = {
         fg = "7";
         bg = "0";

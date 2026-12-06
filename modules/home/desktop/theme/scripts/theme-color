@@ -1,5 +1,5 @@
 #!/bin/sh
-# Resolve semantic colors from a theme colors.toml.
+# Resolve semantic colors from a theme colors.toml
 #
 #   theme-color --file <colors.toml> --all
 #       print every resolved key<TAB>value pair (sorted by key)
@@ -10,15 +10,9 @@
 #       palette key first, then used verbatim
 #   theme-color <colors.toml> <key> [fallback]
 #       same, with the file as first positional argument
-#
-# With no file at all, the current theme's colors.toml (see `theme current`)
-# is used. Resolution mirrors the upstream cascade: legacy short names
-# (bg/fg/...), legacy color0..color15 ANSI names, purple/magenta aliases,
-# selection/cursor fallbacks, derived brights and shades, and mode detection
-# (mode key, theme_type, light.mode file, background luminance, dark).
 
 usage() {
-  echo "Usage: theme-color [--file <colors.toml>] (--all | --raw | <key> [fallback])" >&2
+  echo "usage: theme-color [--file <colors.toml>] (--all | --raw | <key> [fallback])" >&2
 }
 
 colors_file=""

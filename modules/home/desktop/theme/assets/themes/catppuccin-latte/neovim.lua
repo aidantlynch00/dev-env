@@ -1,5 +1,4 @@
--- catppuccin-latte theme for Neovim (vim.pack).
--- Installed by `theme set` to ~/.config/theme/nvim.lua and sourced at startup.
+-- catppuccin-latte theme for nvim
 vim.pack.add({
 	{ src = "https://github.com/catppuccin/nvim", name = "catppuccin" },
 }, { confirm = false })

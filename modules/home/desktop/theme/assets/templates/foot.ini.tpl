@@ -1,13 +1,11 @@
 [colors-dark]
 foreground={{ foreground_strip }}
 background={{ background_strip }}
-# Blur only applies while the background is see-through, as with Glassy windows,
-# and foot reads it only at launch, so it is on from the start.
-blur=yes
 selection-foreground={{ selection_foreground_strip }}
 selection-background={{ selection_background_strip }}
-
 cursor={{ background_strip }} {{ foreground_strip }}
+
+blur=yes
 
 regular0={{ background_strip }}
 regular1={{ red_strip }}

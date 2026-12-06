@@ -1,5 +1,4 @@
--- nord theme for Neovim (vim.pack).
--- Installed by `theme set` to ~/.config/theme/nvim.lua and sourced at startup.
+-- nord theme for nvim
 vim.pack.add({
 	{ src = "https://github.com/EdenEast/nightfox.nvim" },
 }, { confirm = false })

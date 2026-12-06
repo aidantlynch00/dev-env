@@ -1,4 +1,4 @@
-/* dev-box Theme for Obsidian */
+/* dev-box theme for Obsidian */
 
 .theme-dark, .theme-light {
   /* Core colors */

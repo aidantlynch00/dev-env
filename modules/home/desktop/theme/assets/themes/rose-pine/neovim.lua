@@ -1,5 +1,4 @@
--- rose-pine theme for Neovim (vim.pack).
--- Installed by `theme set` to ~/.config/theme/nvim.lua and sourced at startup.
+-- rose-pine theme for nvim
 vim.pack.add({
 	{ src = "https://github.com/rose-pine/neovim", name = "rose-pine" },
 }, { confirm = false })

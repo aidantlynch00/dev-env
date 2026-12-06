@@ -2,8 +2,6 @@
   flake.homeModules.starship = {
     programs.starship.enable = true;
 
-    # ANSI indices only, so the prompt follows the terminal palette set
-    # by `theme` instead of pinning hex colors.
     xdg.configFile."starship.toml" = {
       text = ''
         format = """
