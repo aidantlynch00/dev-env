@@ -126,6 +126,11 @@
 
         source_optional = "~/.config/theme/mango.conf";
 
+        # Center the theme picker as a floating window
+        window_rule = [
+          "is_floating:1,width:0.4,height:0.4,offset_x:0,offset_y:0,app_id:choose-theme,title:Choose Theme"
+        ];
+
         gap = {
           inner = {
             horizontal = 8;

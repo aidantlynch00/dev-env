@@ -1,5 +1,5 @@
 {
-  flake.homeModules.opencode = {
+  flake.homeModules.opencode = { mkScripts, ... }: {
     programs.opencode = {
       enable = true;
 
@@ -56,9 +56,11 @@
     };
 
     home.shellAliases.oc = "opencode";
-    home.file.".bashrc.d/opencode.sh" = {
-      source = ./opencode.sh;
-      executable = true;
+    home.file = (mkScripts { dir = ./scripts; }) // {
+      ".bashrc.d/opencode.sh" = {
+        source = ./opencode.sh;
+        executable = true;
+      };
     };
   };
 }

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Send SIGUSR2 to opencode to reload its config
+
+set -u
+
+pkill --require-handler -USR2 opencode >/dev/null 2>&1 || true

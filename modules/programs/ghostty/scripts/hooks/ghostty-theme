@@ -1,9 +1,6 @@
 #!/bin/sh
-# Ghostty theme hook: Ghostty reloads its config (including
-# ~/.config/theme/ghostty.conf) when it receives SIGUSR2.
+# Send SIGUSR2 to ghostty to reload its config
 
 set -u
 
-if command -v pkill >/dev/null 2>&1; then
-  pkill -x -USR2 ghostty >/dev/null 2>&1 || true
-fi
+pkill --require-handler -USR2 ghostty >/dev/null 2>&1 || true

@@ -3,15 +3,17 @@
 
 set -u
 
+query="${1:-}"
 themes=$(
     theme list | \
     sed -n "s;^. \(.*\)$;\1;p"
 )
 
 choice=$(echo "$themes" | fzf \
-  --prompt="Theme: " \
-  --layout=reverse \
+    --query="$query" \
+    --prompt="Theme: " \
+    --layout=reverse
 )
 
 [ -n "$choice" ] || exit 1
-exec theme set "$choice" > /dev/null &
+theme set "$choice"
