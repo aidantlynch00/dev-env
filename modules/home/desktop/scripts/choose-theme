@@ -1,0 +1,17 @@
+#!/bin/sh
+# Pick a theme and apply it
+
+set -u
+
+themes=$(
+    theme list | \
+    sed -n "s;^. \(.*\)$;\1;p"
+)
+
+choice=$(echo "$themes" | fzf \
+  --prompt="Theme: " \
+  --layout=reverse \
+)
+
+[ -n "$choice" ] || exit 1
+exec theme set "$choice" > /dev/null &
