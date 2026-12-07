@@ -9,10 +9,12 @@ themes=$(
     sed -n "s;^. \(.*\)$;\1;p"
 )
 
-choice=$(echo "$themes" | fzf \
+choice=$(echo "$themes" | fzf --ansi \
     --query="$query" \
     --prompt="Theme: " \
-    --layout=reverse
+    --layout=reverse \
+    --preview="theme preview {}" \
+    --preview-window=right:45%
 )
 
 [ -n "$choice" ] || exit 1

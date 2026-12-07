@@ -19,6 +19,7 @@ usage: theme <list|current|set|reload|wallpaper> [args]
   theme set --random         render and apply a random theme
   theme reload               re-apply the saved theme (keeping its wallpaper)
   theme wallpaper [<path>]   set the wallpaper only, or print the current one
+  theme preview [<name>]     print palette swatches (default: current theme)
 EOF
 }
 
@@ -113,6 +114,61 @@ cmd_current() {
   wallpaper=$(saved_wallpaper)
   [ -n "$wallpaper" ] || wallpaper=$(first_still "$name")
   printf 'name: %s\nmode: %s\nwallpaper: %s\n' "$name" "$mode" "$wallpaper"
+}
+
+# Print a palette swatch preview (background/foreground/accent/selection
+# plus ANSI colors 0-15), using truecolor block escapes. With no name,
+# previews the current theme. Used as the fzf --preview in choose-theme.
+cmd_preview() {
+  name=${1:-$(current_name)}
+  if [ -z "$name" ]; then
+    echo "theme: no current theme (run 'theme set <name>')" >&2
+    return 1
+  fi
+  colors=$themes_dir/$name/colors.toml
+  if [ ! -f "$colors" ]; then
+    echo "theme: unknown theme '$name'" >&2
+    return 1
+  fi
+  mode=$("$theme_color_bin" --file "$colors" mode 2>/dev/null || echo unknown)
+
+  "$theme_color_bin" --file "$colors" --all | awk -v name="$name" -v mode="$mode" '
+    function hv(c) { return index("0123456789abcdef", tolower(c)) - 1 }
+    function nearest256(hex,    h, r, g, b, lv, i, j, k, d, best, bd, gv) {
+      h = substr(hex, 2)
+      r = hv(substr(h, 1, 1)) * 16 + hv(substr(h, 2, 1))
+      g = hv(substr(h, 3, 1)) * 16 + hv(substr(h, 4, 1))
+      b = hv(substr(h, 5, 1)) * 16 + hv(substr(h, 6, 1))
+      split("0 95 135 175 215 255", lv, " ")
+      bd = 1e18; best = 16
+      for (i = 0; i < 6; i++) for (j = 0; j < 6; j++) for (k = 0; k < 6; k++) {
+        d = (lv[i + 1] - r) ^ 2 + (lv[j + 1] - g) ^ 2 + (lv[k + 1] - b) ^ 2
+        if (d < bd) { bd = d; best = 16 + 36 * i + 6 * j + k }
+      }
+      for (i = 0; i < 24; i++) {
+        gv = 8 + 10 * i
+        d = (gv - r) ^ 2 + (gv - g) ^ 2 + (gv - b) ^ 2
+        if (d < bd) { bd = d; best = 232 + i }
+      }
+      return best
+    }
+    function sw(hex) {
+      if (hex ~ /^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$/) {
+        printf "\033[38;5;%dm████\033[0m ", nearest256(hex)
+      } else {
+        printf "     "
+      }
+    }
+    function swrow(a, b, c,    r) {
+      for (r = 0; r < 2; r++) { sw(a); sw(b); sw(c); printf "\n" }
+    }
+    { tab = index($0, "\t"); if (tab > 0) v[substr($0, 1, tab - 1)] = substr($0, tab + 1) }
+    END {
+      printf "%s (%s)\n", name, mode
+      swrow(v["background"], v["foreground"], v["accent"])
+      swrow(v["red"], v["green"], v["yellow"])
+      swrow(v["blue"], v["magenta"], v["cyan"])
+    }'
 }
 
 # Run program theme hooks installed under ~/.local/bin/hooks/
@@ -298,6 +354,11 @@ case $command in
   wallpaper)
     shift
     cmd_wallpaper "$@"
+    ;;
+  preview)
+    shift
+    [ $# -le 1 ] || { usage >&2; exit 1; }
+    cmd_preview "$@"
     ;;
   -h | --help | help)
     usage
