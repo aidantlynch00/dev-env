@@ -268,6 +268,7 @@
           "SUPER,b,spawn,firefox"
           "SUPER,t,spawn,foot"
           "SUPER,s,spawn_shell,noctalia msg settings-open"
+          "SUPER,space,spawn_shell,noctalia msg panel-toggle launcher"
 
           # brightness
           "NONE,XF86MonBrightnessUp,spawn_shell,noctalia msg brightness-up"
