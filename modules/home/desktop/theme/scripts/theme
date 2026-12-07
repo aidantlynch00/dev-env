@@ -415,10 +415,13 @@ apply_nvim_reload() {
   if [ -f "$theme_config_dir/nvim.lua" ]; then
     # Give apply output room (cmdheight) and disable pagination
     # (more) while sourcing, so no message can block on a hit-enter
-    # prompt and hang this script.
+    # prompt and hang this script. The theme file itself sets
+    # termguicolors on (its scheme is hex-based).
     expr="luaeval(\"(function() local h=vim.o.cmdheight; local m=vim.o.more; vim.o.more=false; vim.o.cmdheight=20; local ok=pcall(dofile,_A); vim.defer_fn(function() vim.o.cmdheight=h; vim.o.more=m end, 1000); return ok end)()\", \"$theme_config_dir/nvim.lua\")"
   else
-    expr="execute('colorscheme default')"
+    # No theme file: fall back to ansi-nvim, which needs termguicolors
+    # off; on failure restore truecolor and the builtin default scheme.
+    expr="luaeval(\"(function() local h=vim.o.cmdheight; local m=vim.o.more; vim.o.more=false; vim.o.cmdheight=20; local ok=pcall(function() vim.opt.termguicolors=false; vim.cmd.colorscheme('ansi') end); if not ok then vim.opt.termguicolors=true; vim.cmd.colorscheme('default') end; vim.defer_fn(function() vim.o.cmdheight=h; vim.o.more=m end, 1000); return ok end)()\")"
   fi
 
   socklist=$(mktemp) || return 0
@@ -512,9 +515,9 @@ set_theme() {
   # Per-theme Neovim spec, if the theme shipped one; nvim sources
   # ~/.config/theme/nvim.lua when present and falls back to its ANSI
   # default scheme otherwise.
-  if [ -f "$themes_dir/$name/neovim.lua" ]; then
+  if [ -f "$themes_dir/$name/nvim.lua" ]; then
     rm -f "$theme_config_dir/nvim.lua"
-    cp "$themes_dir/$name/neovim.lua" "$theme_config_dir/nvim.lua" \
+    cp "$themes_dir/$name/nvim.lua" "$theme_config_dir/nvim.lua" \
       || { cleanup_tmp; return 1; }
   else
     rm -f "$theme_config_dir/nvim.lua"

@@ -1,4 +1,5 @@
 -- osaka-jade theme for nvim
+vim.opt.termguicolors = true
 
 local p = {
 	bg = "#111c18",
