@@ -20,6 +20,7 @@ usage: theme <list|current|set|reload|wallpaper> [args]
   theme reload               re-apply the saved theme (keeping its wallpaper)
   theme wallpaper [<path>]   set the wallpaper only, or print the current one
   theme preview [<name>]     print palette swatches (default: current theme)
+  theme osc [<name>]         print OSC palette sequences (default: current theme)
 EOF
 }
 
@@ -164,10 +165,43 @@ cmd_preview() {
     }
     { tab = index($0, "\t"); if (tab > 0) v[substr($0, 1, tab - 1)] = substr($0, tab + 1) }
     END {
-      printf "%s (%s)\n", name, mode
+      printf "%s (%s)\n\n", name, mode
       swrow(v["background"], v["foreground"], v["accent"])
       swrow(v["red"], v["green"], v["yellow"])
       swrow(v["blue"], v["magenta"], v["cyan"])
+    }'
+}
+
+# Print OSC palette sequences (fg/bg/cursor/selection/ANSI 0-15) for a
+# theme (default: current) to stdout. Redirect to /dev/tty to retint
+# the terminal on the other end without touching fzf's preview pane
+# (used by choose-theme for live picker feedback).
+cmd_osc() {
+  name=${1:-$(current_name)}
+  if [ -z "$name" ]; then
+    echo "theme: no current theme (run 'theme set <name>')" >&2
+    return 1
+  fi
+  colors=$themes_dir/$name/colors.toml
+  if [ ! -f "$colors" ]; then
+    echo "theme: unknown theme '$name'" >&2
+    return 1
+  fi
+
+  "$theme_color_bin" --file "$colors" --all | awk '
+    function osc(code, key) {
+      if (v[key] ~ /^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$/) {
+        printf "\033]%s;%s\007", code, v[key]
+      }
+    }
+    { tab = index($0, "\t"); if (tab > 0) v[substr($0, 1, tab - 1)] = substr($0, tab + 1) }
+    END {
+      osc(10, "foreground")
+      osc(11, "background")
+      osc(12, "foreground")
+      osc(17, "selection_background")
+      osc(19, "selection_foreground")
+      for (i = 0; i < 16; i++) osc("4;" i, "color" i)
     }'
 }
 
@@ -359,6 +393,11 @@ case $command in
     shift
     [ $# -le 1 ] || { usage >&2; exit 1; }
     cmd_preview "$@"
+    ;;
+  osc)
+    shift
+    [ $# -le 1 ] || { usage >&2; exit 1; }
+    cmd_osc "$@"
     ;;
   -h | --help | help)
     usage

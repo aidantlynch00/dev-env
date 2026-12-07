@@ -4,18 +4,30 @@
 set -u
 
 query="${1:-}"
-themes=$(
-    theme list | \
-    sed -n "s;^. \(.*\)$;\1;p"
+themes=$(theme list)
+
+current_theme=$(
+    echo "$themes" | \
+    sed -n "s;^* \(.*\)$;\1;p"
 )
 
-choice=$(echo "$themes" | fzf --ansi \
-    --query="$query" \
-    --prompt="Theme: " \
-    --layout=reverse \
-    --preview="theme preview {}" \
-    --preview-window=right:45%
+other_themes=$(
+    echo "$themes" | \
+    sed -n "s;^  \(.*\)$;\1;p"
 )
+
+choice=$(
+    printf "%s\n%s" "$current_theme" "$other_themes" | \
+    fzf --ansi \
+        --query="$query" \
+        --prompt=" Theme: " \
+        --layout=reverse \
+        --preview="theme preview {}; (theme osc {} >/dev/tty)" \
+        --preview-window=right:45%
+)
+
+# reset colors
+theme osc
 
 [ -n "$choice" ] || exit 1
 theme set "$choice"
