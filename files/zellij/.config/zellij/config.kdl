@@ -307,14 +307,14 @@ plugins {
         color_dark_text "black"
         color_light_text "bright_white"
         color_widget_bg "bright_black"
-        color_normal_tab_bg "blue"
-        color_active_tab_bg "bright_blue"
+        color_normal_tab_bg "bright_black"
+        color_active_tab_bg "blue"
 
         format_left " {tabs}"
         format_right "#[fg=$widget_bg]#[fg=$light_text,bg=$widget_bg]{session}#[fg=$widget_bg] "
 
         tab_separator " "
-        tab_normal "#[fg=$normal_tab_bg]#[fg=$dark_text,bg=$normal_tab_bg]{name}#[fg=$normal_tab_bg]"
+        tab_normal "#[fg=$normal_tab_bg]#[fg=$light_text,bg=$normal_tab_bg]{name}#[fg=$normal_tab_bg]"
         tab_active "#[fg=$active_tab_bg]#[fg=$dark_text,bg=$active_tab_bg]{name}#[fg=$active_tab_bg]"
     }
 }

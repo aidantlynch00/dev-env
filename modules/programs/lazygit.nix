@@ -6,8 +6,11 @@
         activeBorderColor = [ "green" ];
         inactiveBorderColor = [ "default" ];
         optionsTextColor = [ "blue" ];
-        selectedLineBgColor = [ "white" ];
-        selectedLineFgColor = [ "black" ];
+        selectedLineBgColor = [ "black" ];
+        selectedLineFgColor = [
+          "white"
+          "bold"
+        ];
         cherryPickedCommitBgColor = [ "cyan" ];
         cherryPickedCommitFgColor = [ "black" ];
         markedBaseCommitBgColor = [ "cyan" ];
