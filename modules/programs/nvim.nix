@@ -1,5 +1,5 @@
 {
-  flake.homeModules.nvim = { config, pkgs, ... }: let
+  flake.homeModules.nvim = { config, mkScripts, pkgs, ... }: let
     filePath = "${config.home.homeDirectory}/.dev-env/files/nvim";
   in
   {
@@ -34,5 +34,7 @@
     xdg.configFile."nvim" = {
       source = config.lib.file.mkOutOfStoreSymlink "${filePath}/.config/nvim";
     };
+
+    home.file = mkScripts { dir = ./nvim/scripts; };
   };
 }

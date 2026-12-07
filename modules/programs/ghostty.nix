@@ -1,5 +1,5 @@
 {
-  flake.homeModules.ghostty = { config, pkgs, ... }: let
+  flake.homeModules.ghostty = { config, mkScripts, pkgs, ... }: let
     filePath = "${config.home.homeDirectory}/.dev-env/files/ghostty";
   in
   {
@@ -11,5 +11,7 @@
     xdg.configFile."ghostty" = {
       source = config.lib.file.mkOutOfStoreSymlink "${filePath}/.config/ghostty";
     };
+
+    home.file = mkScripts { dir = ./ghostty/scripts; };
   };
 }

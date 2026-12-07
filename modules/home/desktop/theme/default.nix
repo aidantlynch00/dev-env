@@ -7,6 +7,7 @@
     };
 
     home.file = mkScripts { dir = ./scripts; };
+
     home.packages = [ pkgs.gawk ];
 
     # GTK follows the runtime-generated ~/.config/theme/gtk.css.

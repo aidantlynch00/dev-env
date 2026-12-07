@@ -1,6 +1,8 @@
 { inputs, ... }: {
-  flake.homeModules.noctalia = { pkgs, ... }: {
+  flake.homeModules.noctalia = { mkScripts, pkgs, ... }: {
     imports = [ inputs.noctalia.homeModules.default ];
+
+    home.file = mkScripts { dir = ./noctalia/scripts; };
 
     programs.noctalia = {
       enable = true;

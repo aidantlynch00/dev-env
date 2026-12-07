@@ -1,0 +1,78 @@
+#!/bin/sh
+# Neovim theme hook: install the theme's nvim.lua (if it shipped one) to
+# ~/.config/theme/nvim.lua, install its plugin once via a throwaway
+# headless instance, then hot-reload running instances over RPC
+# (serially, one at a time). Themes without an nvim.lua fall back to
+# ansi-nvim (already in the core plugin list), which needs
+# termguicolors off; theme files turn it back on.
+#
+# Environment (set by `theme set`):
+#   THEME_NAME THEME_DATA_DIR THEME_CONFIG_DIR
+
+set -u
+export LC_ALL=C
+
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+theme_data_dir=${THEME_DATA_DIR:-$data_home/theme}
+theme_config_dir=${THEME_CONFIG_DIR:-$config_home/theme}
+
+# Per-theme Neovim spec, if the theme shipped one; nvim sources
+# ~/.config/theme/nvim.lua when present and falls back to ansi-nvim
+# otherwise.
+if [ -n "${THEME_NAME:-}" ] && [ -f "$theme_data_dir/themes/$THEME_NAME/nvim.lua" ]; then
+  mkdir -p "$theme_config_dir" || exit 0
+  rm -f "$theme_config_dir/nvim.lua"
+  cp "$theme_data_dir/themes/$THEME_NAME/nvim.lua" "$theme_config_dir/nvim.lua" || exit 0
+else
+  rm -f "$theme_config_dir/nvim.lua"
+fi
+
+command -v nvim >/dev/null 2>&1 || exit 0
+runtime=${XDG_RUNTIME_DIR:-}
+{ [ -n "$runtime" ] && [ -d "$runtime" ]; } || exit 0
+
+if [ -f "$theme_config_dir/nvim.lua" ]; then
+  # Give apply output room (cmdheight) and disable pagination
+  # (more) while sourcing, so no message can block on a hit-enter
+  # prompt and hang this script. The theme file itself sets
+  # termguicolors on (its scheme is hex-based).
+  expr="luaeval(\"(function() local h=vim.o.cmdheight; local m=vim.o.more; vim.o.more=false; vim.o.cmdheight=20; local ok=pcall(dofile,_A); vim.defer_fn(function() vim.o.cmdheight=h; vim.o.more=m end, 1000); return ok end)()\", \"$theme_config_dir/nvim.lua\")"
+else
+  # No theme file: fall back to ansi-nvim, which needs termguicolors
+  # off; on failure restore truecolor and the builtin default scheme.
+  expr="luaeval(\"(function() local h=vim.o.cmdheight; local m=vim.o.more; vim.o.more=false; vim.o.cmdheight=20; local ok=pcall(function() vim.opt.termguicolors=false; vim.cmd.colorscheme('ansi') end); if not ok then vim.opt.termguicolors=true; vim.cmd.colorscheme('default') end; vim.defer_fn(function() vim.o.cmdheight=h; vim.o.more=m end, 1000); return ok end)()\")"
+fi
+
+socklist=$(mktemp) || exit 0
+for sock in \
+  "$runtime"/nvim.* \
+  "$runtime"/nvim.*/* \
+  "$runtime"/nvim.*/*/* \
+  "$runtime"/nvim/*/*; do
+  [ -S "$sock" ] || continue
+  printf '%s\n' "$sock" >> "$socklist"
+done
+
+# Install the theme plugin first, once, by a throwaway headless
+# instance: letting several running instances clone it concurrently
+# races and leaves partial installs, and install output in a live
+# instance can block on a hit-enter prompt mid-chunk. With the plugin
+# already on disk, each poke is just the no-clone apply path.
+if [ -s "$socklist" ] && [ -f "$theme_config_dir/nvim.lua" ]; then
+  timeout 120 nvim --headless -u NONE -i NONE \
+    -c "lua pcall(dofile, '$theme_config_dir/nvim.lua')" -c "qa!" \
+    >/dev/null 2>&1 || true
+fi
+
+sort -u "$socklist" | while IFS= read -r sock; do
+  [ -n "$sock" ] || continue
+  if ! timeout 10 nvim --server "$sock" --remote-expr "$expr" >/dev/null 2>&1; then
+    # The instance may be blocked on a hit-enter prompt (e.g. left
+    # over from an earlier install error), which queues the expr
+    # indefinitely. Dismiss the prompt and retry once.
+    nvim --server "$sock" --remote-send "<CR>" >/dev/null 2>&1 || true
+    timeout 10 nvim --server "$sock" --remote-expr "$expr" >/dev/null 2>&1 || true
+  fi
+done
+rm -f "$socklist"

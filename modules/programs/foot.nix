@@ -1,5 +1,5 @@
 {
-  flake.homeModules.foot = {
+  flake.homeModules.foot = { mkScripts, ... }: {
     programs.foot = {
       enable = true;
       settings = {
@@ -23,5 +23,7 @@
         };
       };
     };
+
+    home.file = mkScripts { dir = ./foot/scripts; };
   };
 }

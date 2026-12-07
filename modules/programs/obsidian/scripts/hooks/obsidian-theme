@@ -1,0 +1,43 @@
+#!/bin/sh
+# Obsidian theme hook: copy the rendered CSS into every vault's
+# .obsidian/themes/dev-box/theme.css (creating the theme manifest once).
+#
+# Environment (set by `theme set`):
+#   THEME_CONFIG_DIR   directory holding the rendered theme files
+
+set -u
+
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+theme_config_dir=${THEME_CONFIG_DIR:-$config_home/theme}
+css=$theme_config_dir/obsidian.css
+[ -f "$css" ] || exit 0
+
+json=$config_home/obsidian/obsidian.json
+[ -f "$json" ] || exit 0
+
+vaults=""
+if command -v jq >/dev/null 2>&1; then
+  vaults=$(jq -r '.vaults | values[].path' "$json" 2>/dev/null || true)
+fi
+if [ -z "$vaults" ]; then
+  vaults=$(sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$json" 2>/dev/null || true)
+fi
+[ -n "$vaults" ] || exit 0
+
+printf '%s\n' "$vaults" | while IFS= read -r vault; do
+  [ -n "$vault" ] || continue
+  [ -d "$vault/.obsidian" ] || continue
+  theme_dir=$vault/.obsidian/themes/dev-box
+  mkdir -p "$theme_dir" || continue
+  if [ ! -f "$theme_dir/manifest.json" ]; then
+    cat > "$theme_dir/manifest.json" <<'EOF'
+{
+  "name": "dev-box",
+  "version": "1.0.0",
+  "minAppVersion": "0.16.0",
+  "description": "Automatically syncs with your current system theme colors and fonts",
+}
+EOF
+  fi
+  cp "$css" "$theme_dir/theme.css" || true
+done

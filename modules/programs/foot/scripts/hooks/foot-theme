@@ -1,0 +1,99 @@
+#!/bin/sh
+# Foot theme hook: retint running foot instances by writing OSC
+# sequences to their PTYs (dnkl/foot#708: send OSC 10/11/12/17/19 and
+# OSC 4 palette entries to /dev/pts/<integer>, avoiding /dev/pts/ptmx).
+# Foot never re-reads its config at runtime, so this is the only way
+# existing windows update; new windows get the colors from the
+# rendered foot.ini instead.
+# Each foot window's PTY comes from the tty-index in foot's own ptmx
+# fdinfo (works for `foot --server` multi-window and `foot -e …`
+# children), falling back to child stdio fds.
+#
+# Environment (set by `theme set`):
+#   THEME_COLORS
+
+set -u
+export LC_ALL=C
+
+colors=${THEME_COLORS:-}
+
+hook_dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || true)
+bin_dir=$(dirname -- "$hook_dir" 2>/dev/null || true)
+if [ -n "$bin_dir" ] && [ -x "$bin_dir/theme-color" ]; then
+  theme_color_bin=$bin_dir/theme-color
+else
+  theme_color_bin=theme-color
+fi
+
+[ -n "$colors" ] && [ -f "$colors" ] || exit 0
+
+fg=$("$theme_color_bin" --file "$colors" foreground 2>/dev/null) || exit 0
+bg=$("$theme_color_bin" --file "$colors" background 2>/dev/null) || exit 0
+sel_bg=$("$theme_color_bin" --file "$colors" selection_background 2>/dev/null || true)
+sel_fg=$("$theme_color_bin" --file "$colors" selection_foreground 2>/dev/null || true)
+{ [ -n "$fg" ] && [ -n "$bg" ]; } || exit 0
+
+# Cursor uses the foreground, matching cursor= in foot.ini.tpl.
+osc=$(printf '\033]10;%s\007' "$fg")
+osc="$osc$(printf '\033]11;%s\007' "$bg")"
+osc="$osc$(printf '\033]12;%s\007' "$fg")"
+[ -n "$sel_bg" ] && osc="$osc$(printf '\033]17;%s\007' "$sel_bg")"
+[ -n "$sel_fg" ] && osc="$osc$(printf '\033]19;%s\007' "$sel_fg")"
+i=0
+while [ "$i" -le 15 ]; do
+  cval_i=$("$theme_color_bin" --file "$colors" "color$i" 2>/dev/null || true)
+  [ -n "$cval_i" ] && osc="$osc$(printf '\033]4;%d;%s\007' "$i" "$cval_i")"
+  i=$((i + 1))
+done
+[ -n "$osc" ] || exit 0
+
+ttylist=$(mktemp) || exit 0
+found=0
+
+if command -v pgrep >/dev/null 2>&1; then
+  for pid in $(pgrep -x foot 2>/dev/null || true); do
+    pid_found=0
+    for fdinfo in /proc/$pid/fdinfo/*; do
+      [ -r "$fdinfo" ] || continue
+      idx=$(sed -n 's/^tty-index:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$fdinfo" 2>/dev/null || true)
+      [ -n "$idx" ] || continue
+      printf '/dev/pts/%s\n' "$idx" >> "$ttylist"
+      pid_found=1
+      found=1
+    done
+    [ "$pid_found" -eq 1 ] && continue
+    children_file=/proc/$pid/task/$pid/children
+    if [ -r "$children_file" ]; then
+      child_pids=$(cat "$children_file" 2>/dev/null || true)
+    else
+      child_pids=$(pgrep -P "$pid" 2>/dev/null || true)
+    fi
+    for child in $child_pids; do
+      for fd in 0 1 2; do
+        tty=$(readlink "/proc/$child/fd/$fd" 2>/dev/null || true)
+        case $tty in
+          /dev/pts/*)
+            printf '%s\n' "$tty" >> "$ttylist"
+            found=1
+            break
+            ;;
+        esac
+      done
+    done
+  done
+fi
+
+if [ "$found" -eq 0 ]; then
+  # Fallback (dnkl/foot#708): loop every /dev/pts/<integer>, avoiding
+  # /dev/pts/ptmx.
+  for tty in /dev/pts/[0-9]*; do
+    [ -e "$tty" ] || continue
+    printf '%s\n' "$tty" >> "$ttylist"
+  done
+fi
+
+sort -u "$ttylist" | while IFS= read -r tty; do
+  [ -n "$tty" ] || continue
+  { printf '%s' "$osc" > "$tty"; } 2>/dev/null || true
+done
+rm -f "$ttylist"

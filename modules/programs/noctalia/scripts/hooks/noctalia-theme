@@ -1,0 +1,129 @@
+#!/bin/sh
+# Noctalia theme hook: generate the dev-box-<theme> palette from the
+# active theme's resolved colors and apply it over IPC.
+#
+# Environment (set by `theme set`):
+#   THEME_NAME THEME_MODE THEME_WALLPAPER THEME_COLORS
+
+set -u
+export LC_ALL=C
+
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+
+hook_dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || true)
+bin_dir=$(dirname -- "$hook_dir" 2>/dev/null || true)
+if [ -n "$bin_dir" ] && [ -x "$bin_dir/theme-color" ]; then
+  theme_color_bin=$bin_dir/theme-color
+else
+  theme_color_bin=theme-color
+fi
+
+# v2 palette file at ~/.config/noctalia/palettes/dev-box-<name>.json, with
+# the same palette in both the dark and light variants so toggling the
+# Noctalia theme mode does not lose the colors.
+palette_variant() {
+  printf '    "primary": "%s",\n' "$p_accent"
+  printf '    "on_primary": "%s",\n' "$p_background"
+  printf '    "secondary": "%s",\n' "$p_blue"
+  printf '    "on_secondary": "%s",\n' "$p_background"
+  printf '    "tertiary": "%s",\n' "$p_magenta"
+  printf '    "on_tertiary": "%s",\n' "$p_background"
+  printf '    "error": "%s",\n' "$p_red"
+  printf '    "on_error": "%s",\n' "$p_background"
+  printf '    "surface": "%s",\n' "$p_background"
+  printf '    "on_surface": "%s",\n' "$p_foreground"
+  printf '    "surface_container": "%s",\n' "$p_dark_background"
+  printf '    "on_surface_variant": "%s",\n' "$p_dark_foreground"
+  printf '    "outline_variant": "%s",\n' "$p_muted"
+  printf '    "shadow": "%s",\n' "$p_darker_background"
+  printf '    "hover": "%s",\n' "$p_selection"
+  printf '    "on_hover": "%s",\n' "$p_bright_foreground"
+  printf '    "terminal": {\n'
+  printf '      "background": "%s",\n' "$p_background"
+  printf '      "foreground": "%s",\n' "$p_foreground"
+  printf '      "cursor": "%s",\n' "$p_cursor"
+  printf '      "cursor_text": "%s",\n' "$p_background"
+  printf '      "selection_bg": "%s",\n' "$p_selection_background"
+  printf '      "selection_fg": "%s",\n' "$p_selection_foreground"
+  printf '      "normal": {\n'
+  printf '        "black": "%s",\n' "$p_color0"
+  printf '        "red": "%s",\n' "$p_color1"
+  printf '        "green": "%s",\n' "$p_color2"
+  printf '        "yellow": "%s",\n' "$p_color3"
+  printf '        "blue": "%s",\n' "$p_color4"
+  printf '        "magenta": "%s",\n' "$p_color5"
+  printf '        "cyan": "%s",\n' "$p_color6"
+  printf '        "white": "%s"\n' "$p_color7"
+  printf '      },\n'
+  printf '      "bright": {\n'
+  printf '        "black": "%s",\n' "$p_color8"
+  printf '        "red": "%s",\n' "$p_color9"
+  printf '        "green": "%s",\n' "$p_color10"
+  printf '        "yellow": "%s",\n' "$p_color11"
+  printf '        "blue": "%s",\n' "$p_color12"
+  printf '        "magenta": "%s",\n' "$p_color13"
+  printf '        "cyan": "%s",\n' "$p_color14"
+  printf '        "white": "%s"\n' "$p_color15"
+  printf '      }\n'
+  printf '    }\n'
+}
+
+write_palette() {
+  colors=$1
+  out=$2
+  cval() { "$theme_color_bin" --file "$colors" "$1"; }
+
+  p_accent=$(cval accent) || return 1
+  p_background=$(cval background) || return 1
+  p_blue=$(cval blue) || return 1
+  p_magenta=$(cval magenta) || return 1
+  p_red=$(cval red) || return 1
+  p_foreground=$(cval foreground) || return 1
+  p_dark_background=$(cval dark_background) || return 1
+  p_dark_foreground=$(cval dark_foreground) || return 1
+  p_muted=$(cval muted) || return 1
+  p_darker_background=$(cval darker_background) || return 1
+  p_selection=$(cval selection) || return 1
+  p_bright_foreground=$(cval bright_foreground) || return 1
+  p_cursor=$(cval cursor) || return 1
+  p_selection_background=$(cval selection_background) || return 1
+  p_selection_foreground=$(cval selection_foreground) || return 1
+  p_color0=$(cval color0) || return 1
+  p_color1=$(cval color1) || return 1
+  p_color2=$(cval color2) || return 1
+  p_color3=$(cval color3) || return 1
+  p_color4=$(cval color4) || return 1
+  p_color5=$(cval color5) || return 1
+  p_color6=$(cval color6) || return 1
+  p_color7=$(cval color7) || return 1
+  p_color8=$(cval color8) || return 1
+  p_color9=$(cval color9) || return 1
+  p_color10=$(cval color10) || return 1
+  p_color11=$(cval color11) || return 1
+  p_color12=$(cval color12) || return 1
+  p_color13=$(cval color13) || return 1
+  p_color14=$(cval color14) || return 1
+  p_color15=$(cval color15) || return 1
+
+  palette_dir=${out%/*}
+  mkdir -p "$palette_dir" || return 1
+  tmp_out=$out.tmp.$$
+  {
+    printf '{\n  "version": 2,\n  "dark": {\n'
+    palette_variant
+    printf '  },\n  "light": {\n'
+    palette_variant
+    printf '  }\n}\n'
+  } > "$tmp_out" || return 1
+  mv "$tmp_out" "$out"
+}
+
+write_palette "$THEME_COLORS" "$config_home/noctalia/palettes/dev-box-$THEME_NAME.json" || exit 1
+
+if command -v noctalia >/dev/null 2>&1; then
+  noctalia msg color-scheme-set custom "dev-box-$THEME_NAME" >/dev/null 2>&1 || true
+  noctalia msg theme-mode-set "$THEME_MODE" >/dev/null 2>&1 || true
+  if [ -n "$THEME_WALLPAPER" ]; then
+    noctalia msg wallpaper-set "$THEME_WALLPAPER" >/dev/null 2>&1 || true
+  fi
+fi

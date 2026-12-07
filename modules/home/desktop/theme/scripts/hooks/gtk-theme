@@ -1,0 +1,12 @@
+#!/bin/sh
+# GTK theme hook: tell the desktop which color-scheme variant to prefer.
+#
+# Environment (set by `theme set`):
+#   THEME_MODE
+
+set -u
+
+if command -v gsettings >/dev/null 2>&1; then
+  gsettings set org.gnome.desktop.interface color-scheme "prefer-$THEME_MODE" \
+    >/dev/null 2>&1 || true
+fi
