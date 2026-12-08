@@ -23,6 +23,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     zestty.url = "github:aidantlynch00/zestty";
+    zj-handful.url = "github:aidantlynch00/zj-handful";
     zjstatus.url = "github:dj95/zjstatus";
   };
 
