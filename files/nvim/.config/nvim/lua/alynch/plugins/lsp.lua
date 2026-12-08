@@ -34,5 +34,6 @@ for server, options in pairs(servers) do
     end
 
     options.capabilities = blink.get_lsp_capabilities(options.capabilities)
-    vim.lsp.enable(server, options)
+    vim.lsp.config(server, options)
+    vim.lsp.enable(server)
 end
