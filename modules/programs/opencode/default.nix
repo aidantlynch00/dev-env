@@ -11,6 +11,17 @@
           models = { };
         };
 
+        providers.csh = {
+          name = "CSH";
+          env = ["CSH_API_KEY"];
+          package = "@opencode/ai/providers/openai-compatible/responses";
+          settings.baseURL = "https://openwebui.cs.house/openai";
+          models.qwen4 = {
+            modelID = "Qwen4-35B-A3B";
+            name = "Qwen4-35B-A3B";
+          };
+        };
+
         mcp.servers = {
           github = {
             type = "remote";
