@@ -2,4 +2,4 @@
 # Open choose-theme in a foot window with a fixed app-id and title, so
 # mango can float it centered via a window_rule (see mango.nix).
 
-exec footclient --app-id=choose-theme --title="Choose Theme" -- sh -l choose-theme "$@" 2>/dev/null
+exec foot --app-id=choose-theme --title="Choose Theme" choose-theme "$@" 2>/dev/null

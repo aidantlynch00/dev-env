@@ -6,7 +6,6 @@
   {
     imports = [ inputs.mangowm.hmModules.mango ];
 
-
     wayland.windowManager.mango = {
       enable = true;
       systemd.enable = true;
@@ -267,7 +266,7 @@
           # applications
           "SUPER,q,killclient"
           "SUPER,b,spawn,firefox"
-          "SUPER,t,spawn,footclient"
+          "SUPER,t,spawn,foot"
           "SUPER,s,spawn_shell,noctalia msg settings-open"
           "SUPER,space,spawn_shell,noctalia msg panel-toggle launcher"
 
@@ -298,10 +297,5 @@
         ];
       };
     };
-
-    # Mark mango as systemd-aware for NixOS's session wrapper
-    home.file.".xprofile".text = ''
-      export XDG_CURRENT_DESKTOP="mango:X-NIXOS-SYSTEMD-AWARE"
-    '';
   };
 }
