@@ -124,14 +124,6 @@
           "id:9,layout_name:scroller"
         ];
 
-        source_optional = "~/.config/theme/mango.conf";
-
-        # Center the pickers as floating windows. The picker wrappers share
-        # the window-picker app_id, so one rule covers all of them.
-        window_rule = [
-          "is_floating:1,width:0.6,height:0.6,offset_x:0,offset_y:0,app_id:window-picker"
-        ];
-
         gap = {
           inner = {
             horizontal = 8;
@@ -296,7 +288,17 @@
           "SUPER,UP,viewtoleft,0"
           "SUPER,DOWN,viewtoright,0"
         ];
+
+        window_rule = [
+          "is_floating:1,width:0.6,height:0.6,offset_x:0,offset_y:0,app_id:window-picker"
+        ];
+
+        source_optional = "~/.config/theme/mango.conf";
       };
+
+      autostart_sh = ''
+        noctalia &
+      '';
     };
   };
 }
