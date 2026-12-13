@@ -1,0 +1,65 @@
+#!/bin/sh
+# Pick a wallpaper for the current theme and apply it
+
+set -u
+export LC_ALL=C
+
+query="${1:-}"
+
+theme_name=$(theme current 2>/dev/null | sed -n 's/^name: //p')
+if [ -z "$theme_name" ]; then
+    echo "choose-wallpaper: no current theme (run 'theme set <name>')" >&2
+    exit 1
+fi
+
+wallpapers_dir=${XDG_DATA_HOME:-$HOME/.local/share}/theme/wallpapers/$theme_name
+if [ ! -d "$wallpapers_dir" ]; then
+    echo "choose-wallpaper: no wallpaper directory for theme '$theme_name' ($wallpapers_dir)" >&2
+    exit 1
+fi
+
+# Same image extensions the theme script considers wallpapers.
+wallpapers=$(
+    for f in "$wallpapers_dir"/*.webp "$wallpapers_dir"/*.jpg "$wallpapers_dir"/*.jpeg "$wallpapers_dir"/*.png; do
+        [ -e "$f" ] && printf '%s\n' "$f"
+    done | sort
+)
+
+if [ -z "$wallpapers" ]; then
+    echo "choose-wallpaper: no wallpapers for theme '$theme_name' under $wallpapers_dir" >&2
+    exit 1
+fi
+
+# List the active wallpaper first, like choose-theme does for the theme.
+list=$wallpapers
+current_wp=$(theme wallpaper 2>/dev/null || true)
+if [ -n "$current_wp" ] && printf '%s\n' "$wallpapers" | grep -qxF -- "$current_wp"; then
+    others=$(printf '%s\n' "$wallpapers" | grep -vxF -- "$current_wp")
+    if [ -n "$others" ]; then
+        list=$(printf '%s\n%s\n' "$current_wp" "$others")
+    fi
+fi
+
+# The preview window sits at the bottom of the screen, so render the
+# image one row shorter than the pane: a sixel image touching the
+# bottom line scrolls the terminal and desyncs fzf's rendering (the
+# same fix fzf-preview.sh applies for junegunn/fzf#2544). The trailing
+# echo flushes the image block, also per fzf-preview.sh.
+#
+# --with-nth shows just the file name; the list, query matching, and
+# selection all still operate on the full paths underneath.
+choice=$(
+    printf '%s\n' "$list" | \
+    fzf \
+        --query="$query" \
+        --prompt=" Wallpaper ($theme_name): " \
+        --layout=reverse \
+        --delimiter=/ \
+        --with-nth=-1 \
+        --preview='chafa --format sixel --size "${FZF_PREVIEW_COLUMNS}x$((FZF_PREVIEW_LINES - 1))" {}; echo' \
+        --preview-window=down:80%
+)
+
+[ -n "$choice" ] || exit 1
+
+theme wallpaper "$choice"

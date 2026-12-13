@@ -14,6 +14,7 @@
     home.file = mkScripts { dir = ./scripts; };
 
     home.packages = with pkgs; [
+      chafa
       grim
       slurp
       wl-clipboard

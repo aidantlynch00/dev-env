@@ -126,9 +126,10 @@
 
         source_optional = "~/.config/theme/mango.conf";
 
-        # Center the theme picker as a floating window
+        # Center the pickers as floating windows. The picker wrappers share
+        # the window-picker app_id, so one rule covers all of them.
         window_rule = [
-          "is_floating:1,width:0.4,height:0.4,offset_x:0,offset_y:0,app_id:choose-theme,title:Choose Theme"
+          "is_floating:1,width:0.6,height:0.6,offset_x:0,offset_y:0,app_id:window-picker"
         ];
 
         gap = {

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Open choose-wallpaper in a foot window with a fixed app-id and title, so
+# mango can float it centered via a window_rule (see mango.nix). The
+# app_id is shared with the other picker wrappers (window-choose-theme).
+
+exec foot --app-id=window-picker --title="Choose Wallpaper" choose-wallpaper "$@" 2>/dev/null
