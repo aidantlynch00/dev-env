@@ -18,6 +18,7 @@
       url = "github:noctalia-dev/official-plugins";
       flake = false;
     };
+    luciole.url = "github:noctalia-dev/luciole/cachix";
     mangowm = {
       url = "github:mangowm/mango";
       inputs.nixpkgs.follows = "nixpkgs";

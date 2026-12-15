@@ -5,6 +5,7 @@
       fcitx5
       foot
       ghostty
+      luciole
       mango
       noctalia
       obsidian
