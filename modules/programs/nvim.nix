@@ -35,6 +35,13 @@
       source = config.lib.file.mkOutOfStoreSymlink "${filePath}/.config/nvim";
     };
 
+    xdg.mimeApps.defaultApplications = {
+      "text/plain" = [ "nvim.desktop" ];
+      "text/markdown" = [ "nvim.desktop" ];
+      "text/x-markdown" = [ "nvim.desktop" ];
+      "text/x-log" = [ "nvim.desktop" ];
+    };
+
     home.file = mkScripts { dir = ./nvim/scripts; };
   };
 }
