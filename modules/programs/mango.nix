@@ -8,8 +8,12 @@
 
     wayland.windowManager.mango = {
       enable = true;
-      systemd.enable = true;
       package = (config.lib.nixGL.wrap mango);
+
+      systemd = {
+        enable = true;
+        xdgAutostart = true;
+      };
 
       bottomPrefixes = [ "source" ];
       settings = {
