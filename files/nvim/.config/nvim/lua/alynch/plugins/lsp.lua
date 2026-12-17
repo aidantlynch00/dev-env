@@ -8,10 +8,9 @@ local default_diagnostic_settings = {
 
 local servers = {
     ["rust_analyzer"] = {
-        settings = concat_tables({}, default_diagnostic_settings),
     },
     ["clangd"] = {
-        settings = concat_tables({}, default_diagnostic_settings),
+        cmd = { "clangd", "--query-driver=**" },
     },
     ["lua_ls"] = {},
     ["jedi_language_server"] = {},
