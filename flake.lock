@@ -412,14 +412,30 @@
         "type": "github"
       }
     },
-    "noctalia-plugins": {
+    "noctalia-community-plugins": {
       "flake": false,
       "locked": {
-        "lastModified": 1795922529,
-        "narHash": "sha256-fM+2bDECWEDKxoVwK5iKsnCRam3RuCllZNgUMjUYa48=",
+        "lastModified": 1797431404,
+        "narHash": "sha256-cJDeFpjLFszUTJ5JPPT2T3RWjtG10Vxiuc1Yy/8shgM=",
+        "owner": "noctalia-dev",
+        "repo": "community-plugins",
+        "rev": "2aa247e8fcfee57e520048e02eca3e33dfebfe67",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "community-plugins",
+        "type": "github"
+      }
+    },
+    "noctalia-official-plugins": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797365676,
+        "narHash": "sha256-AQEHeqL1bsGZ/CZhgmmvIXBCsTBV6kz7/dUPZUHgMDI=",
         "owner": "noctalia-dev",
         "repo": "official-plugins",
-        "rev": "03ec8f1f6d9573f82205da4093833fb4cba6510e",
+        "rev": "21e572e96396b032b1c493f3686e5c68672d4f83",
         "type": "github"
       },
       "original": {
@@ -438,7 +454,8 @@
         "nixgl": "nixgl",
         "nixpkgs": "nixpkgs_2",
         "noctalia": "noctalia",
-        "noctalia-plugins": "noctalia-plugins",
+        "noctalia-community-plugins": "noctalia-community-plugins",
+        "noctalia-official-plugins": "noctalia-official-plugins",
         "zestty": "zestty",
         "zj-handful": "zj-handful",
         "zjstatus": "zjstatus"

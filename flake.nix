@@ -14,8 +14,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
-    noctalia-plugins = {
+    noctalia-official-plugins = {
       url = "github:noctalia-dev/official-plugins";
+      flake = false;
+    };
+    noctalia-community-plugins = {
+      url = "github:noctalia-dev/community-plugins";
       flake = false;
     };
     luciole.url = "github:noctalia-dev/luciole/cachix";

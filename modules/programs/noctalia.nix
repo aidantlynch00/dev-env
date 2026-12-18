@@ -231,7 +231,13 @@
             {
               name = "official";
               kind = "path";
-              location = "${inputs.noctalia-plugins}";
+              location = "${inputs.noctalia-official-plugins}";
+              enabled = true;
+            }
+            {
+              name = "community";
+              kind = "path";
+              location = "${inputs.noctalia-community-plugins}";
               enabled = true;
             }
           ];
