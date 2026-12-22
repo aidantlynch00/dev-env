@@ -187,54 +187,159 @@
         sync_obj_enable = 1; # can help with stutters when gaming
         allow_tearing = 1;
 
+        key_mode = {
+          default = {
+            binds = [
+              "CTRL+SUPER,q,quit"
+              "CTRL+SUPER,w,setkeymode,window"
+              "CTRL+SUPER,m,setkeymode,move"
+              "CTRL+SUPER,r,setkeymode,resize"
+              "CTRL+SUPER,s,setkeymode,settings"
+              "CTRL+SUPER,l,setkeymode,layout"
+            ];
+          };
+          common = {
+            binds = [
+              # switch to tag
+              "SUPER,1,view,1,1" # synctag
+              "SUPER,2,view,2,1"
+              "SUPER,3,view,3,1"
+              "SUPER,4,view,4,1"
+              "SUPER,5,view,5,1"
+              "SUPER,6,view,6,1"
+              "SUPER,7,view,7,1"
+              "SUPER,8,view,8,1"
+              "SUPER,9,view,9,1"
+
+              # brightness
+              "NONE,XF86MonBrightnessUp,spawn_shell,noctalia msg brightness-up"
+              "NONE,XF86MonBrightnessDown,spawn_shell,noctalia msg brightness-down"
+
+              # volume
+              "NONE,XF86AudioRaiseVolume,spawn_shell,noctalia msg volume-up"
+              "NONE,XF86AudioLowerVolume,spawn_shell,noctalia msg volume-down"
+              "NONE,XF86AudioMute,spawn_shell,noctalia msg volume-mute"
+
+              # media
+              "NONE,XF86AudioPlay,spawn_shell,noctalia msg media play"
+              # "NONE,XF86AudioPause,spawn_shell,noctalia msg media pause"
+              "NONE,XF86AudioNext,spawn_shell,noctalia msg media next"
+              "NONE,XF86AudioPrev,spawn_shell,noctalia msg media previous"
+            ];
+          };
+          window = {
+            binds = [
+              "NONE,Escape,setkeymode,default"
+
+              # switch to tag
+              "NONE,1,view,1,1" # synctag
+              "NONE,2,view,2,1"
+              "NONE,3,view,3,1"
+              "NONE,4,view,4,1"
+              "NONE,5,view,5,1"
+              "NONE,6,view,6,1"
+              "NONE,7,view,7,1"
+              "NONE,8,view,8,1"
+              "NONE,9,view,9,1"
+
+              # switch window focus
+              "NONE,h,focusdir,left"
+              "NONE,j,focusdir,down"
+              "NONE,k,focusdir,up"
+              "NONE,l,focusdir,right"
+              "NONE,Left,focusdir,left"
+              "NONE,Down,focusdir,down"
+              "NONE,Up,focusdir,up"
+              "NONE,Right,focusdir,right"
+              "NONE,n,focusstack,next"
+              "NONE,p,focusstack,prev"
+
+              "NONE,f,togglefullscreen"
+              "NONE,i,minimized"
+              "NONE,o,restore_minimized"
+              "NONE,w,togglefloating"
+              "SHIFT,w,toggle_all_floating"
+            ];
+          };
+          move = {
+            binds = [
+              "NONE,Escape,setkeymode,default"
+
+              # move window to tag
+              "NONE,1,tag,1,1" # synctag
+              "NONE,2,tag,2,1"
+              "NONE,3,tag,3,1"
+              "NONE,4,tag,4,1"
+              "NONE,5,tag,5,1"
+              "NONE,6,tag,6,1"
+              "NONE,7,tag,7,1"
+              "NONE,8,tag,8,1"
+              "NONE,9,tag,9,1"
+
+              # move window
+              "NONE,h,move_client,left"
+              "NONE,j,move_client,down"
+              "NONE,k,move_client,up"
+              "NONE,l,move_client,right"
+              "NONE,Left,move_client,left"
+              "NONE,Down,move_client,down"
+              "NONE,Up,move_client,up"
+              "NONE,Right,move_client,right"
+              "NONE,n,exchange_stack_client,next"
+              "NONE,p,exchange_stack_client,prev"
+            ];
+          };
+          resize = {
+            binds = [
+              "NONE,Escape,setkeymode,default"
+            ];
+          };
+          settings = {
+            binds = [
+              "NONE,Escape,setkeymode,default"
+
+              "NONE,r,reload_config"
+              "NONE,g,togglegaps"
+              "NONE,s,spawn_shell,noctalia msg settings-open"
+            ];
+          };
+          layout = {
+            binds = [
+              "NONE,Escape,setkeymode,default"
+
+              "NONE,t,setlayout,tile"
+              "NONE,f,setlayout,fair"
+              "NONE,d,setlayout,dwindle"
+              "NONE,m,setlayout,monocle"
+              "NONE,s,setlayout,scroller"
+              "NONE,p,switch_proportion_preset,"
+              "NONE,n,switch_layout"
+            ];
+          };
+        };
+
         # Key bindings
         bind = [
-          # compositor controls
-          "CTRL+SUPER,q,quit"
-          "CTRL+SUPER,r,reload_config"
-
-          # switch layout
-          "CTRL+SUPER,t,setlayout,tile"
-          "CTRL+SUPER,f,setlayout,fair"
-          "CTRL+SUPER,d,setlayout,dwindle"
-          "CTRL+SUPER,m,setlayout,monocle"
-          "CTRL+SUPER,s,setlayout,scroller"
-          "CTRL+SUPER,p,switch_proportion_preset,"
-
-          # gaps
-          "CTRL+SUPER,g,togglegaps"
-
           # monitor switch
-          "CTRL+SUPER,h,focusmon,left"
-          "CTRL+SUPER,j,focusmon,down"
-          "CTRL+SUPER,k,focusmon,up"
-          "CTRL+SUPER,l,focusmon,right"
-          "CTRL+SUPER+SHIFT,h,tagmon,left"
-          "CTRL+SUPER+SHIFT,j,tagmon,down"
-          "CTRL+SUPER+SHIFT,k,tagmon,up"
-          "CTRL+SUPER+SHIFT,l,tagmon,right"
-
-          # switch to tag
-          "SUPER,1,view,1,0"
-          "SUPER,2,view,2,0"
-          "SUPER,3,view,3,0"
-          "SUPER,4,view,4,0"
-          "SUPER,5,view,5,0"
-          "SUPER,6,view,6,0"
-          "SUPER,7,view,7,0"
-          "SUPER,8,view,8,0"
-          "SUPER,9,view,9,0"
+          # "CTRL+SUPER,h,focusmon,left"
+          # "CTRL+SUPER,j,focusmon,down"
+          # "CTRL+SUPER,k,focusmon,up"
+          # "CTRL+SUPER,l,focusmon,right"
+          # "CTRL+SUPER+SHIFT,h,tagmon,left"
+          # "CTRL+SUPER+SHIFT,j,tagmon,down"
+          # "CTRL+SUPER+SHIFT,k,tagmon,up"
+          # "CTRL+SUPER+SHIFT,l,tagmon,right"
 
           # move window to tag
-          "SUPER+SHIFT,1,tag,1,0"
-          "SUPER+SHIFT,2,tag,2,0"
-          "SUPER+SHIFT,3,tag,3,0"
-          "SUPER+SHIFT,4,tag,4,0"
-          "SUPER+SHIFT,5,tag,5,0"
-          "SUPER+SHIFT,6,tag,6,0"
-          "SUPER+SHIFT,7,tag,7,0"
-          "SUPER+SHIFT,8,tag,8,0"
-          "SUPER+SHIFT,9,tag,9,0"
+          "SUPER+SHIFT,1,tag,1,1" # synctag
+          "SUPER+SHIFT,2,tag,2,1"
+          "SUPER+SHIFT,3,tag,3,1"
+          "SUPER+SHIFT,4,tag,4,1"
+          "SUPER+SHIFT,5,tag,5,1"
+          "SUPER+SHIFT,6,tag,6,1"
+          "SUPER+SHIFT,7,tag,7,1"
+          "SUPER+SHIFT,8,tag,8,1"
+          "SUPER+SHIFT,9,tag,9,1"
 
           # switch window focus
           "SUPER,h,focusdir,left"
@@ -266,21 +371,6 @@
           "SUPER,t,spawn,foot"
           "SUPER,s,spawn_shell,noctalia msg settings-open"
           "SUPER,space,spawn_shell,noctalia msg panel-toggle launcher"
-
-          # brightness
-          "NONE,XF86MonBrightnessUp,spawn_shell,noctalia msg brightness-up"
-          "NONE,XF86MonBrightnessDown,spawn_shell,noctalia msg brightness-down"
-
-          # volume
-          "NONE,XF86AudioRaiseVolume,spawn_shell,noctalia msg volume-up"
-          "NONE,XF86AudioLowerVolume,spawn_shell,noctalia msg volume-down"
-          "NONE,XF86AudioMute,spawn_shell,noctalia msg volume-mute"
-
-          # media
-          "NONE,XF86AudioPlay,spawn_shell,noctalia msg media play"
-          # "NONE,XF86AudioPause,spawn_shell,noctalia msg media pause"
-          "NONE,XF86AudioNext,spawn_shell,noctalia msg media next"
-          "NONE,XF86AudioPrev,spawn_shell,noctalia msg media previous"
         ];
 
         mousebind = [
@@ -297,7 +387,10 @@
           "is_floating:1,width:0.6,height:0.6,offset_x:0,offset_y:0,app_id:window-picker"
         ];
 
-        source_optional = "~/.config/theme/mango.conf";
+        source_optional = [
+          "~/.config/theme/mango.conf"
+          "~/.config/mango/monitors.conf"
+        ];
       };
 
       autostart_sh = ''

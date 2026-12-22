@@ -22,5 +22,11 @@ in
 
       osd.monitors = [ "eDP-1" ];
     };
+
+    wayland.windowManager.mango.settings = {
+      monitor_rule = [
+        "name:^eDP-1$,width:1366,height:768,refresh:60,x:0,y:0"
+      ];
+    };
   };
 }

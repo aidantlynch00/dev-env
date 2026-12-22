@@ -19,6 +19,9 @@
       grim
       slurp
       wl-clipboard
+      wlr-randr
+      wdisplays
+      wl-mirror
     ];
   };
 }

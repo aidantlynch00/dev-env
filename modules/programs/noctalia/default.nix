@@ -1,8 +1,18 @@
 { inputs, ... }: {
-  flake.homeModules.noctalia = { mkScripts, pkgs, ... }: {
+  flake.homeModules.noctalia = { mkScripts, pkgs, ... }:
+  let
+    communityPlugins = pkgs.applyPatches {
+      name = "noctalia-community-plugins-patched";
+      src = inputs.noctalia-community-plugins;
+      patches = [
+        ./patches/mango-displays-monitor-rule.patch
+      ];
+    };
+  in
+  {
     imports = [ inputs.noctalia.homeModules.default ];
 
-    home.file = mkScripts { dir = ./noctalia/scripts; };
+    home.file = mkScripts { dir = ./scripts; };
 
     programs.noctalia = {
       enable = true;
@@ -237,7 +247,7 @@
             {
               name = "community";
               kind = "path";
-              location = "${inputs.noctalia-community-plugins}";
+              location = "${communityPlugins}";
               enabled = true;
             }
           ];
